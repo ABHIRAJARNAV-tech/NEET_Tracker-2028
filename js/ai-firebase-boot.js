@@ -955,6 +955,7 @@ window.addEventListener('DOMContentLoaded', () => {
   if (savedTheme === 'daylight') savedTheme = 'light';
   if (savedTheme === 'aurora-lab') savedTheme = 'aurora';
   document.documentElement.dataset.theme = savedTheme;
+  if (typeof syncThemeSystemBar === 'function') syncThemeSystemBar(savedTheme);
   const savedFont = localStorage.getItem('neet_font_v1') || 'inter';
   document.documentElement.dataset.font = savedFont;
 

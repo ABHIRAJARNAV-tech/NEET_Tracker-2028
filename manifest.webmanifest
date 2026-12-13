@@ -4,7 +4,7 @@
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#060416",
-  "theme_color": "#d87aff",
+  "theme_color": "#060416",
   "description": "Complete NEET UG study tracker with 1-slot revision, spaced repetition, chapter mastery, mock analytics, focus studio, and Firebase RTDB sync.",
   "icons": [
     {

@@ -239,11 +239,12 @@
 .top-utils{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 
 *{box-sizing:border-box}
-html{scroll-behavior:smooth;scroll-padding-bottom:124px}
+html{scroll-behavior:smooth;scroll-padding-bottom:124px;background-color:var(--bg);transition:background-color .2s ease}
 body{
   margin:0;
   padding-bottom:118px;
-  background:var(--bg-grad);
+  background-color:var(--bg);
+  background-image:var(--bg-grad);
   background-attachment:fixed;
   color:var(--text);
   font:var(--font-size-base,14px)/1.55 var(--font-sans);

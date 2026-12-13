@@ -163,6 +163,27 @@
     assertEqual(parsed.rev1, true, 'Parsed Revision 1 ✓');
   });
 
+  test('Theme switcher updates meta theme-color & root background dynamically', () => {
+    const prevTheme = document.documentElement.dataset.theme || 'space';
+    const meta = document.createElement('meta');
+    meta.name = 'theme-color';
+    meta.id = 'metaThemeColor';
+    document.head.appendChild(meta);
+    try {
+      setTheme('light');
+      assertEqual(meta.getAttribute('content'), '#eef4fc', 'Light theme updates meta theme-color');
+      setTheme('shore');
+      assertEqual(meta.getAttribute('content'), '#e3f7fa', 'Shore theme updates meta theme-color');
+      setTheme('aurora');
+      assertEqual(meta.getAttribute('content'), '#061b24', 'Aurora theme updates meta theme-color');
+      setTheme('space');
+      assertEqual(meta.getAttribute('content'), '#060416', 'Space theme updates meta theme-color');
+    } finally {
+      setTheme(prevTheme);
+      meta.remove();
+    }
+  });
+
   window.runAllTests = async function () {
     const host = document.getElementById('testResults');
     const sum = document.getElementById('testSummary');

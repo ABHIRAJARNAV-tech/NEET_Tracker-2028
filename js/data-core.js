@@ -396,9 +396,46 @@ function setFontStyle(fontId) {
   showToast('✓ Font style updated');
 }
 
+const THEME_BAR_COLORS = {
+  space: '#060416',
+  dark: '#060c1a',
+  light: '#eef4fc',
+  shore: '#e3f7fa',
+  aurora: '#061b24',
+  midnight: '#080b13',
+  obsidian: '#050714',
+  ink: '#08090e'
+};
+
+function syncThemeSystemBar(t) {
+  const themeId = t || document.documentElement.dataset.theme || 'space';
+  let col = THEME_BAR_COLORS[themeId] || '#060416';
+  try {
+    const computedBg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+    if (computedBg) col = computedBg;
+  } catch (e) {}
+
+  let meta = document.getElementById('metaThemeColor') || document.querySelector('meta[name="theme-color"]');
+  if (!meta) {
+    meta = document.createElement('meta');
+    meta.name = 'theme-color';
+    meta.id = 'metaThemeColor';
+    document.head.appendChild(meta);
+  }
+  meta.setAttribute('content', col);
+
+  const isLight = themeId === 'light' || themeId === 'shore';
+  const appleMeta = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+  if (appleMeta) appleMeta.setAttribute('content', isLight ? 'default' : 'black-translucent');
+
+  document.documentElement.style.backgroundColor = col;
+  if (document.body) document.body.style.backgroundColor = col;
+}
+
 function setTheme(t) {
   document.documentElement.dataset.theme = t;
   try { localStorage.setItem('neet_theme_v2', t); } catch (e) {}
+  syncThemeSystemBar(t);
   const settingsSel = document.getElementById('settingsThemeChoice');
   if (settingsSel && settingsSel.value !== t) settingsSel.value = t;
   renderOverviewCharts();
