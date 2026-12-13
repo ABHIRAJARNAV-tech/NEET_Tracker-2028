@@ -1,0 +1,768 @@
+// ── 12. CALENDAR & WEEKLY SCHEDULE ──
+let calYear = new Date().getFullYear(), calMonth = new Date().getMonth(), selectedCalDate = today();
+
+function changeMonth(delta) {
+  const d = new Date(calYear, calMonth + delta, 1);
+  calYear = d.getFullYear();
+  calMonth = d.getMonth();
+  renderCalendar();
+}
+function selectCalendarDate(ds) {
+  selectedCalDate = ds;
+  renderCalendar();
+}
+
+function updateOneSlotStartDate(val) {
+  if (!val) return;
+  db.oneSlotStartDate = val;
+  saveDB();
+  showToast(`1-Slot start date updated to ${val}`);
+}
+
+function updatePwClassEndDate(val) {
+  if (!val) return;
+  db.classCalEnd = val;
+  saveDB();
+  showToast(`PW class schedule extended until ${val}`);
+}
+
+function renderWeeklyScheduleTable() {
+  const endInput = document.getElementById('pwClassEndDateInput');
+  if (endInput && endInput.value !== getClassCalEnd()) endInput.value = getClassCalEnd();
+  const tbody = document.getElementById('weeklyScheduleTableBody');
+  if (!tbody) return;
+  const wp = db.oneSlotWeeklyPlan || buildDefaultOneSlotWeeklyPlan();
+  const cp = db.pwClassWeeklyPlan || buildDefaultPwClassWeeklyPlan();
+  const order = [1, 2, 3, 4, 5, 6, 0];
+
+  tbody.innerHTML = order.map(dow => {
+    const dayName = DAY_NAMES[dow];
+    const isSun = dow === 0;
+    const os = wp[dow] || { subject: 'None', mode: 'off' };
+    const cl = cp[dow] || ['None', 'None'];
+
+    let oneSlotCell = '';
+    if (!os.subject || os.subject === 'None' || os.mode === 'off') {
+      oneSlotCell = `<span class="tag due">Full-Length Mock Test &amp; Catch-up</span>`;
+    } else {
+      const cls = os.mode === 'prac_same' ? 'prac' : (SUB_SLOT_CLASS[os.subject] || 'chem');
+      const label = `${os.subject} — ${formatOneSlotModeLabel(os.subject, os.mode)}`;
+      oneSlotCell = `<span class="slot ${cls}">${esc(label)}</span>`;
+    }
+
+    const renderClassSlot = (sub, fallbackTag) => {
+      if (!sub || sub === 'None') return `<span class="tag">${fallbackTag}</span>`;
+      const cls = SUB_SLOT_CLASS[sub] || 'chem';
+      return `<span class="slot ${cls}">${esc(sub)}</span>`;
+    };
+
+    return `<tr>
+      <td><span class="day-pill ${isSun ? 'sun' : ''}">${dayName}</span></td>
+      <td>${oneSlotCell}</td>
+      <td>${renderClassSlot(cl[0], isSun ? 'Buffer Slot' : 'No Fixed Class')}</td>
+      <td>${renderClassSlot(cl[1], isSun ? 'Weekly Reset' : 'No Fixed Class')}</td>
+    </tr>`;
+  }).join('');
+}
+
+function openWeeklyScheduleModal() {
+  const wp = db.oneSlotWeeklyPlan || buildDefaultOneSlotWeeklyPlan();
+  const cp = db.pwClassWeeklyPlan || buildDefaultPwClassWeeklyPlan();
+  const order = [1, 2, 3, 4, 5, 6, 0];
+  const subOptions = ['Botany', 'Zoology', 'Chemistry', 'Physics', 'None'];
+  const modeOptions = [
+    ['rev_prac', 'Revision + Question Practice (Advances Queue)'],
+    ['rev_only', 'Chapter Revision Only (Advances Queue)'],
+    ['prac_same', 'Question Practice (Same Chapter Studied Earlier)'],
+    ['prac_new', 'Question Practice (Advances Queue)'],
+    ['off', 'Mock Test / Catch-up Day (No 1-Slot Chapter)']
+  ];
+
+  openModal(`
+    <h2>✎ Edit 1-Slot Weekly Schedule &amp; PW Class End Date</h2>
+    <p class="small">Changes update the <b>1-Slot Revision</b> tab, <b>Overview Daily Task</b> tab, and <b>Calendar</b> immediately.</p>
+    <div class="field" style="margin:10px 0 14px">
+      <label>📅 PW Class Schedule Active Until</label>
+      <input type="date" id="wmClassEndDate" value="${getClassCalEnd()}">
+    </div>
+    <div style="max-height:360px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--surface2)">
+      ${order.map(dow => {
+        const os = wp[dow] || { subject: 'None', mode: 'off' };
+        const cl = cp[dow] || ['None', 'None'];
+        return `
+        <div style="padding:10px 0;border-bottom:1px solid var(--line)">
+          <div class="between" style="margin-bottom:6px">
+            <b>${DAY_NAMES[dow]}</b>
+            <span class="small">1-Slot &amp; PW Classes</span>
+          </div>
+          <div class="row">
+            <div class="field" style="min-width:125px">
+              <label>1-Slot Subject</label>
+              <select id="wm-os-sub-${dow}">
+                ${subOptions.map(s => `<option value="${s}" ${os.subject === s ? 'selected' : ''}>${s === 'None' ? 'No Subject (Rest/Mock)' : s}</option>`).join('')}
+              </select>
+            </div>
+            <div class="field" style="min-width:210px;flex:2">
+              <label>1-Slot Activity Mode</label>
+              <select id="wm-os-mode-${dow}">
+                ${modeOptions.map(([val, text]) => `<option value="${val}" ${os.mode === val ? 'selected' : ''}>${text}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div class="row" style="margin-top:6px">
+            <div class="field">
+              <label>PW Class Slot 1 (4:00–5:45 PM)</label>
+              <select id="wm-cl1-${dow}">
+                ${subOptions.map(s => `<option value="${s}" ${cl[0] === s ? 'selected' : ''}>${s === 'None' ? 'No Class' : s}</option>`).join('')}
+              </select>
+            </div>
+            <div class="field">
+              <label>PW Class Slot 2 (6:15 / 6:30 PM)</label>
+              <select id="wm-cl2-${dow}">
+                ${subOptions.map(s => `<option value="${s}" ${cl[1] === s ? 'selected' : ''}>${s === 'None' ? 'No Class' : s}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>
+    <div class="row" style="margin-top:14px;justify-content:space-between">
+      <button class="sm" onclick="resetDefaultWeeklySchedule()">↺ Reset Default</button>
+      <div class="row">
+        <button onclick="closeEditModal()">Cancel</button>
+        <button class="primary" onclick="saveWeeklyScheduleModal()">Save Schedule</button>
+      </div>
+    </div>
+  `);
+}
+
+function saveWeeklyScheduleModal() {
+  const newEnd = document.getElementById('wmClassEndDate')?.value;
+  if (newEnd) db.classCalEnd = newEnd;
+
+  const newOs = {};
+  const newCl = {};
+  [1, 2, 3, 4, 5, 6, 0].forEach(dow => {
+    const sub = document.getElementById(`wm-os-sub-${dow}`)?.value || 'None';
+    let mode = document.getElementById(`wm-os-mode-${dow}`)?.value || 'off';
+    if (sub === 'None') mode = 'off';
+    else if (mode === 'off') mode = 'rev_prac';
+    newOs[dow] = { subject: sub, mode };
+
+    const c1 = document.getElementById(`wm-cl1-${dow}`)?.value || 'None';
+    const c2 = document.getElementById(`wm-cl2-${dow}`)?.value || 'None';
+    newCl[dow] = [c1, c2];
+  });
+
+  db.oneSlotWeeklyPlan = newOs;
+  db.pwClassWeeklyPlan = newCl;
+  closeEditModal();
+  saveDB();
+  showToast('✓ Weekly schedule saved');
+}
+
+function resetDefaultWeeklySchedule() {
+  db.oneSlotWeeklyPlan = buildDefaultOneSlotWeeklyPlan();
+  db.pwClassWeeklyPlan = buildDefaultPwClassWeeklyPlan();
+  closeEditModal();
+  saveDB();
+  showToast('Weekly schedule reset to default');
+}
+
+function renderCalendar() {
+  renderWeeklyScheduleTable();
+  const first = new Date(calYear, calMonth, 1);
+  const start = new Date(calYear, calMonth, 1);
+  start.setDate(1 - first.getDay());
+  document.getElementById('calendarMonth').textContent = first.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+
+  const horizonEnd = plus(fmtDate(new Date(calYear, calMonth + 2, 1)), 15);
+  const oneSlot = generateOneSlotSchedule(horizonEnd);
+  const curOcc = currentChapterOccurrences();
+  const backs = smartBacklogPlan();
+  const aiBlocks = Array.isArray(db.aiTimeBlocks) ? db.aiTimeBlocks : [];
+
+  let html = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => `<div class="cal-dayname">${d}</div>`).join('');
+  for (let i = 0; i < 42; i++) {
+    const d = new Date(start);
+    d.setDate(start.getDate() + i);
+    const ds = fmtDate(d);
+    const os = oneSlot.filter(x => x.date === ds);
+    const co = curOcc.filter(x => x.date === ds);
+    const bk = backs.filter(x => x.date === ds);
+    const ab = aiBlocks.filter(x => x.date === ds && !x.done);
+    const cl = classesForDate(ds);
+    const isCurMonth = d.getMonth() === calMonth;
+    html += `<button class="cal-cell ${isCurMonth ? '' : 'dim'} ${ds === selectedCalDate ? 'selected' : ''} ${ds === today() ? 'today' : ''}" onclick="selectCalendarDate('${ds}')">
+      <span class="cal-num">${d.getDate()}</span>
+      ${cl.length ? `<span class="cal-event cls">▣ ${cl.map(c => c[0]).join(' + ')}</span>` : ''}
+      ${os.length ? `<span class="cal-event">↻ 1-Slot: ${esc(os[0].subject)}</span>` : ''}
+      ${co.length ? `<span class="cal-event cur">✎ ${co.length} Current</span>` : ''}
+      ${ab.length ? `<span class="cal-event ai">⚡ ${ab.length} AI Focus</span>` : ''}
+      ${bk.length ? `<span class="cal-event backlog">⚑ ${bk.length} Backlog</span>` : ''}
+    </button>`;
+  }
+  document.getElementById('calendarGrid').innerHTML = html;
+  document.getElementById('selectedDateTitle').textContent = dateObj(selectedCalDate).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+
+  const dayOs = oneSlot.filter(x => x.date === selectedCalDate);
+  const dayCo = curOcc.filter(x => x.date === selectedCalDate);
+  const dayBk = backs.filter(x => x.date === selectedCalDate);
+  const dayAb = aiBlocks.filter(x => x.date === selectedCalDate);
+  const dayCl = classesForDate(selectedCalDate);
+  let tasks = '';
+  if (dayCl.length) {
+    tasks += `<div class="day-task between">
+      <div><span class="tag blue">PW Classes</span> <b>${dayCl.map(c => c[0]).join(' &amp; ')}</b></div>
+      <span class="small">Scheduled Class Day</span>
+    </div>`;
+  }
+  dayAb.forEach(b => {
+    tasks += `<div class="day-task between">
+      <div>
+        <span class="tag">⚡ AI Block · ${esc(b.timeSlot || 'Focus')} (${b.hours || 1.5}h)</span>
+        <b>${esc(b.chapter)}</b>
+        <span class="small">(${esc(b.subject)} · ${esc(b.task || 'High-ROI Focus')}${b.marksPotential ? ` · +${b.marksPotential}M ROI` : ''})</span>
+      </div>
+      <div class="row" style="gap:6px">
+        <input class="check" type="checkbox" ${b.done ? 'checked' : ''} onchange="toggleAiTimeBlock('${b.id}',this.checked)">
+        <button type="button" class="sm danger" onclick="deleteAiTimeBlock('${b.id}')" title="Remove block">✕</button>
+      </div>
+    </div>`;
+  });
+  dayCo.forEach(t => {
+    tasks += `<div class="day-task between">
+      <div><span class="tag purple">Current · ${t.label}</span> <b>${esc(t.chapter)}</b> <span class="small">(${t.subject} · ${esc(t.topic)})</span></div>
+      <input class="check" type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleCurrentChapterCheck('${t.item.id}','${t.key}',this.checked)">
+    </div>`;
+  });
+  dayOs.forEach(t => {
+    tasks += `<div class="day-task between">
+      <div><span class="tag ${t.isPracticeOnly ? 'purple' : 'blue'}">1-Slot · ${esc(t.taskMode)}</span> <b>${esc(t.chapter)}</b> <span class="small">(${t.subject} · Cycle ${t.cycle})</span></div>
+      <input class="check" type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTwoSlotCheck('${t.checkKey}', this.checked)">
+    </div>`;
+  });
+  dayBk.forEach(t => {
+    tasks += `<div class="day-task between">
+      <div><span class="tag due">Backlog</span> <b>${esc(t.b.chapter)}</b> <span class="small">(${t.b.subject})</span></div>
+      <button class="sm" onclick="backlogDoneOne('${t.b.id}')">Complete 1</button>
+    </div>`;
+  });
+  document.getElementById('selectedDayTasks').innerHTML = tasks || '<div class="empty">No scheduled revisions, classes, AI blocks, or backlog tasks on this date.</div>';
+}
+
+function toggleAiTimeBlock(id, done) {
+  db.aiTimeBlocks = db.aiTimeBlocks || [];
+  const item = db.aiTimeBlocks.find(b => b.id === id);
+  if (!item) return;
+  item.done = !!done;
+  saveDB();
+  showToast(item.done ? `✓ Completed AI block: ${item.chapter}` : `Reopened AI block: ${item.chapter}`);
+}
+
+function deleteAiTimeBlock(id) {
+  db.aiTimeBlocks = (db.aiTimeBlocks || []).filter(b => b.id !== id);
+  saveDB();
+  showToast('Removed scheduled AI time-block');
+}
+
+// ── 13. CANVAS CHARTS ──
+function chartCanvas(id) {
+  const c = document.getElementById(id);
+  if (!c) return null;
+  const r = c.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+  const w = Math.max(280, r.width || 420), h = Math.max(170, r.height || 200);
+  c.width = w * d;
+  c.height = h * d;
+  const x = c.getContext('2d');
+  x.scale(d, d);
+  return { c, x, w, h };
+}
+function cssv(v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+
+function renderOverviewCharts() {
+  const z1 = chartCanvas('ovSubjectPieChart');
+  if (z1) {
+    const { x, w, h } = z1;
+    const vals = SUBS.map(s => db.classes.filter(c => c.subject === s).length);
+    const total = vals.reduce((a, b) => a + b, 0) || 1;
+    const tagEl = document.getElementById('ovPieTotalTag');
+    if (tagEl) tagEl.textContent = `${total} Total Lectures`;
+
+    let a = -Math.PI / 2, cx = w / 2, cy = h / 2, r = Math.min(w, h) * 0.37, inner = r * 0.58;
+    x.clearRect(0, 0, w, h);
+    vals.forEach((v, i) => {
+      const b = a + (v / total) * Math.PI * 2;
+      x.beginPath();
+      x.arc(cx, cy, r, a, b);
+      x.arc(cx, cy, inner, b, a, true);
+      x.closePath();
+      x.fillStyle = palette[i];
+      x.fill();
+      a = b;
+    });
+    x.textAlign = 'center';
+    x.fillStyle = cssv('--text');
+    x.font = '800 22px system-ui';
+    x.fillText(String(total), cx, cy + 4);
+    x.font = '10px system-ui';
+    x.fillStyle = cssv('--muted');
+    x.fillText('LECTURES', cx, cy + 18);
+
+    const legEl = document.getElementById('ovSubjectPieLegend');
+    if (legEl) {
+      legEl.innerHTML = SUBS.map((s, i) => {
+        const pct = Math.round((vals[i] / total) * 100);
+        return `<span><i class="legend-dot" style="background:${palette[i]}"></i><b>${s}:</b> ${vals[i]} (${pct}%)</span>`;
+      }).join('');
+    }
+  }
+
+  const z2 = chartCanvas('ovActivityGraph');
+  if (z2) {
+    const { x, w, h } = z2;
+    const end = dateObj(today());
+    const labels = [], lecVals = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(end);
+      d.setDate(d.getDate() - i * 7);
+      const a = new Date(d);
+      a.setDate(a.getDate() - 6);
+      const lo = fmtDate(a), hi = fmtDate(d);
+      labels.push((d.getMonth() + 1) + '/' + d.getDate());
+      lecVals.push(db.classes.filter(c => c.status === 'completed' && c.date >= lo && c.date <= hi).length);
+    }
+    const max = Math.max(5, ...lecVals);
+    const pad = { l: 32, r: 14, t: 16, b: 28 };
+    const iw = w - pad.l - pad.r, ih = h - pad.t - pad.b;
+    x.clearRect(0, 0, w, h);
+
+    for (let k = 0; k <= 4; k++) {
+      const y = pad.t + (ih * k) / 4;
+      x.strokeStyle = cssv('--line');
+      x.beginPath(); x.moveTo(pad.l, y); x.lineTo(w - pad.r, y); x.stroke();
+      x.fillStyle = cssv('--muted');
+      x.font = '10px system-ui';
+      x.fillText(String(Math.round((max * (4 - k)) / 4)), 4, y + 3);
+    }
+
+    const pts = lecVals.map((v, i) => ({
+      x: pad.l + (iw * i) / Math.max(1, labels.length - 1),
+      y: pad.t + ih - (v / max) * ih
+    }));
+    if (pts.length) {
+      const g = x.createLinearGradient(0, pad.t, 0, h);
+      g.addColorStop(0, 'rgba(46,232,182,0.32)');
+      g.addColorStop(1, 'rgba(46,232,182,0.0)');
+      x.beginPath();
+      pts.forEach((p, i) => (i ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y)));
+      x.lineTo(pts[pts.length - 1].x, pad.t + ih);
+      x.lineTo(pts[0].x, pad.t + ih);
+      x.closePath();
+      x.fillStyle = g;
+      x.fill();
+
+      x.beginPath();
+      pts.forEach((p, i) => (i ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y)));
+      x.strokeStyle = cssv('--primary');
+      x.lineWidth = 2.6;
+      x.stroke();
+      pts.forEach(p => {
+        x.beginPath(); x.arc(p.x, p.y, 3.8, 0, Math.PI * 2);
+        x.fillStyle = cssv('--primary'); x.fill();
+      });
+    }
+    labels.forEach((lab, i) => {
+      const xx = pad.l + (iw * i) / Math.max(1, labels.length - 1);
+      x.fillStyle = cssv('--muted');
+      x.textAlign = 'center';
+      x.fillText(lab, xx, h - 8);
+    });
+
+    const allRevs = getUnifiedRevisions();
+    const doneRevs = allRevs.filter(r => r.done).length;
+    const leg2 = document.getElementById('ovActivityLegend');
+    if (leg2) {
+      leg2.innerHTML = `Completed Lectures: <b>${db.classes.filter(c => c.status === 'completed').length}</b> · Revisions Completed: <b>${doneRevs}</b> · Pending Backlog Lectures: <b>${db.backlogs.reduce((s, b) => s + (+b.count || 0), 0)}</b>`;
+    }
+  }
+}
+
+function drawMockScoreChart() {
+  const z = chartCanvas('mockScoreChart');
+  if (!z) return;
+  const { x, w, h } = z;
+  const list = [...(db.mockTests || [])].sort((a, b) => a.date.localeCompare(b.date));
+  x.clearRect(0, 0, w, h);
+
+  if (!list.length) {
+    x.fillStyle = cssv('--muted');
+    x.font = '13px system-ui';
+    x.textAlign = 'center';
+    x.fillText('Log your first mock test above to plot your trajectory vs target score.', w / 2, h / 2);
+    return;
+  }
+
+  const pad = { l: 44, r: 24, t: 24, b: 36 };
+  const iw = w - pad.l - pad.r, ih = h - pad.t - pad.b;
+  const maxScore = 720;
+  const minVal = Math.min(...list.map(m => +m.total || 0), ...list.map(m => +m.target || 660));
+  const minScore = list.length ? Math.max(0, Math.floor((minVal - 50) / 50) * 50) : 0;
+  const span = Math.max(100, maxScore - minScore);
+
+  for (let k = 0; k <= 4; k++) {
+    const val = Math.round(minScore + (span * (4 - k)) / 4);
+    const y = pad.t + (ih * k) / 4;
+    x.strokeStyle = cssv('--line');
+    x.beginPath(); x.moveTo(pad.l, y); x.lineTo(w - pad.r, y); x.stroke();
+    x.fillStyle = cssv('--muted');
+    x.font = '10px system-ui';
+    x.textAlign = 'right';
+    x.fillText(String(val), pad.l - 6, y + 3);
+  }
+
+  const xPos = idx => list.length === 1 ? pad.l + iw / 2 : pad.l + (iw * idx) / (list.length - 1);
+  const yPos = val => pad.t + ih - (Math.max(0, Math.min(span, val - minScore)) / span) * ih;
+
+  x.save();
+  x.setLineDash([6, 4]);
+  x.strokeStyle = cssv('--orange');
+  x.lineWidth = 2;
+  x.beginPath();
+  list.forEach((m, i) => {
+    const px = xPos(i), py = yPos(m.target || 660);
+    if (i === 0) x.moveTo(px, py); else x.lineTo(px, py);
+  });
+  if (list.length === 1) {
+    const py = yPos(list[0].target || 660);
+    x.moveTo(pad.l, py); x.lineTo(w - pad.r, py);
+  }
+  x.stroke();
+  x.restore();
+  x.fillStyle = cssv('--orange');
+  x.font = 'bold 10.5px system-ui';
+  x.textAlign = 'left';
+  x.fillText(`Target ${list[list.length - 1].target || 660}`, pad.l + 6, yPos(list[list.length - 1].target || 660) - 6);
+
+  const pts = list.map((m, i) => ({ x: xPos(i), y: yPos(m.total), m }));
+  if (pts.length > 1) {
+    const grad = x.createLinearGradient(0, pad.t, 0, h);
+    grad.addColorStop(0, 'rgba(46,232,182,0.3)');
+    grad.addColorStop(1, 'rgba(46,232,182,0.0)');
+    x.beginPath();
+    pts.forEach((p, i) => (i ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y)));
+    x.lineTo(pts[pts.length - 1].x, pad.t + ih);
+    x.lineTo(pts[0].x, pad.t + ih);
+    x.closePath();
+    x.fillStyle = grad;
+    x.fill();
+  }
+
+  x.beginPath();
+  pts.forEach((p, i) => (i ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y)));
+  x.strokeStyle = cssv('--primary');
+  x.lineWidth = 2.8;
+  x.stroke();
+
+  pts.forEach(p => {
+    x.beginPath();
+    x.arc(p.x, p.y, 4.5, 0, Math.PI * 2);
+    x.fillStyle = cssv('--primary');
+    x.fill();
+    x.fillStyle = cssv('--text');
+    x.font = 'bold 11px system-ui';
+    x.textAlign = 'center';
+    x.fillText(`${p.m.total}`, p.x, p.y - 8);
+    x.fillStyle = cssv('--muted');
+    x.font = '10px system-ui';
+    x.fillText(p.m.date.slice(5), p.x, h - 10);
+  });
+}
+
+function renderAnalyticsCharts() {
+  const z = chartCanvas('subjectChart');
+  if (z) {
+    const { x, w, h } = z;
+    const vals = SUBS.map(s => db.classes.filter(c => c.subject === s).length);
+    const total = vals.reduce((a, b) => a + b, 0) || 1;
+    let a = -Math.PI / 2, cx = w / 2, cy = h / 2, r = Math.min(w, h) * 0.35, inner = r * 0.62;
+    x.clearRect(0, 0, w, h);
+    vals.forEach((v, i) => {
+      const b = a + (v / total) * Math.PI * 2;
+      x.beginPath(); x.arc(cx, cy, r, a, b); x.arc(cx, cy, inner, b, a, true); x.closePath();
+      x.fillStyle = palette[i]; x.fill(); a = b;
+    });
+    x.textAlign = 'center'; x.fillStyle = cssv('--text'); x.font = '700 22px system-ui';
+    x.fillText(String(total), cx, cy + 6);
+    document.getElementById('subjectLegend').innerHTML = SUBS.map((s, i) => `<span><i class="legend-dot" style="background:${palette[i]}"></i>${s}: ${vals[i]}</span>`).join('');
+  }
+
+  const z2 = chartCanvas('revisionChart');
+  if (z2) {
+    const { x, w, h } = z2;
+    const all = getUnifiedRevisions().filter(r => r.date <= plus(today() > getSlotStart() ? today() : getSlotStart(), 14));
+    const done = all.filter(r => r.done).length;
+    const tot = Math.max(1, all.length);
+    x.clearRect(0, 0, w, h);
+    [['Completed', done, cssv('--primary')], ['Pending Window', all.length - done, cssv('--surface3')]].forEach(([lab, val, col], i) => {
+      const y = 45 + i * 75;
+      x.fillStyle = cssv('--muted'); x.font = '12px system-ui'; x.fillText(`${lab}: ${val}`, 12, y - 8);
+      x.fillStyle = cssv('--surface3'); x.beginPath(); x.roundRect(12, y, w - 24, 18, 9); x.fill();
+      x.fillStyle = col; x.beginPath(); x.roundRect(12, y, Math.max(4, (w - 24) * (val / tot)), 18, 9); x.fill();
+    });
+  }
+
+  const mBox = document.getElementById('analyticsMetrics');
+  if (mBox) {
+    const pAtt = db.practice.reduce((s, p) => s + (+p.attempted || 0), 0);
+    const pCor = db.practice.reduce((s, p) => s + (+p.correct || 0), 0);
+    const openMistakes = (db.mistakeVault || []).filter(m => m.status === 'open').length;
+    mBox.innerHTML = `
+      <div class="metricline"><span class="muted">Total MCQs Attempted</span><b>${pAtt} (${pCor} Correct)</b></div>
+      <div class="metricline"><span class="muted">Mistake Vault Items Needing Review</span><b>${openMistakes}</b></div>
+    `;
+  }
+}
+
+// ── 14. STUDY TIMER, POMODORO, AMBIENT AUDIO & BACKUP ──
+function studyStore() {
+  const logs = (db && db.studyLogs) ? db.studyLogs : {};
+  return Object.entries(logs).map(([date, hours]) => ({ date, hours: Number(hours) || 0 }));
+}
+
+function addStudyHours(dateStr, hrs) {
+  if (!db.studyLogs || typeof db.studyLogs !== 'object') db.studyLogs = {};
+  const prev = Number(db.studyLogs[dateStr]) || 0;
+  db.studyLogs[dateStr] = +(prev + Number(hrs)).toFixed(2);
+  saveDB();
+}
+
+let studyRun = null, studyTick = null;
+
+function syncTimerFabBadge() {
+  const fab = document.getElementById('timerFabBtn');
+  const badge = document.getElementById('timerFabLiveBadge');
+  if (!fab || !badge) return;
+  if (studyRun) {
+    const sec = Math.floor((Date.now() - studyRun) / 1000);
+    const m = String(Math.floor(sec / 60)).padStart(2, '0');
+    const s = String(sec % 60).padStart(2, '0');
+    fab.classList.add('running');
+    badge.textContent = `${m}:${s}`;
+  } else if (pomoTick) {
+    const m = String(Math.floor(pomoSec / 60)).padStart(2, '0');
+    const s = String(pomoSec % 60).padStart(2, '0');
+    fab.classList.add('running');
+    badge.textContent = `${m}:${s}`;
+  } else {
+    fab.classList.remove('running');
+  }
+}
+
+function studyStart() {
+  if (studyRun) return;
+  studyRun = Date.now();
+  syncTimerFabBadge();
+  studyTick = setInterval(() => {
+    const sec = Math.floor((Date.now() - studyRun) / 1000);
+    document.getElementById('timerDisplay').textContent = new Date(sec * 1000).toISOString().slice(11, 19);
+    syncTimerFabBadge();
+  }, 1000);
+  showToast('⏱ Stopwatch started');
+}
+function studyStop() {
+  if (!studyRun) return;
+  const hrs = Math.max(0.01, (Date.now() - studyRun) / 3600000);
+  addStudyHours(today(), hrs);
+  studyReset();
+  renderStudyHours();
+  renderStreakHeatmap();
+  showToast(`✓ Saved ${hrs.toFixed(2)}h to today's study goal`);
+}
+function studyReset() {
+  studyRun = null;
+  clearInterval(studyTick);
+  studyTick = null;
+  document.getElementById('timerDisplay').textContent = '00:00:00';
+  syncTimerFabBadge();
+}
+function saveManualStudy() {
+  const d = document.getElementById('manualStudyDate').value || today();
+  const h = +document.getElementById('manualStudyHours').value;
+  if (!isFinite(h) || h <= 0) return showToast('Enter valid study hours.', true);
+  addStudyHours(d, h);
+  document.getElementById('manualStudyHours').value = '';
+  renderStudyHours();
+  renderStreakHeatmap();
+  showToast(`✓ Logged ${h}h study session for ${d}`);
+}
+function renderStudyHours() {
+  const arr = studyStore();
+  const z = chartCanvas('studyHoursChart');
+  if (!z) return;
+  const { x, w, h } = z;
+  const labels = [], vals = [];
+  for (let i = 6; i >= 0; i--) {
+    const ds = plus(today(), -i);
+    labels.push(ds.slice(5));
+    vals.push(arr.filter(a => a.date === ds).reduce((s, a) => s + (+a.hours || 0), 0));
+  }
+  const max = Math.max(4, ...vals);
+  x.clearRect(0, 0, w, h);
+  const bw = (w - 60) / 7;
+  vals.forEach((v, i) => {
+    const bx = 35 + i * bw + 8, bh = ((h - 48) * v) / max, by = h - 26 - bh;
+    x.fillStyle = cssv('--primary');
+    x.beginPath(); x.roundRect(bx, by, Math.max(16, bw - 18), Math.max(3, bh), 6); x.fill();
+    x.fillStyle = cssv('--muted'); x.font = '11px system-ui'; x.textAlign = 'center';
+    x.fillText(labels[i], bx + (bw - 18) / 2, h - 8);
+  });
+  document.getElementById('studyHoursSummary').textContent = 'Last 7 days total: ' + vals.reduce((a, b) => a + b, 0).toFixed(1) + ' hours';
+}
+
+let pomoSec = 25 * 60, pomoMax = 25 * 60, pomoTick = null;
+function setPomodoroPreset(mins) {
+  clearInterval(pomoTick); pomoTick = null;
+  pomoMax = mins * 60; pomoSec = pomoMax;
+  document.querySelectorAll('[data-pomo-mins]').forEach(btn => {
+    btn.classList.toggle('primary', Number(btn.dataset.pomoMins) === mins);
+  });
+  updatePomoDisplay();
+  syncTimerFabBadge();
+  document.getElementById('pomoBtn').textContent = '▶ Start Session';
+}
+function updatePomoDisplay() {
+  const m = String(Math.floor(pomoSec / 60)).padStart(2, '0');
+  const s = String(pomoSec % 60).padStart(2, '0');
+  const el = document.getElementById('pomoClock');
+  if (el) el.textContent = `${m}:${s}`;
+}
+function togglePomo() {
+  const btn = document.getElementById('pomoBtn');
+  if (pomoTick) {
+    clearInterval(pomoTick); pomoTick = null;
+    btn.textContent = '▶ Resume Session';
+    syncTimerFabBadge();
+  } else {
+    btn.textContent = '⏸ Pause';
+    pomoTick = setInterval(() => {
+      if (pomoSec > 0) {
+        pomoSec--;
+        updatePomoDisplay();
+        syncTimerFabBadge();
+      } else {
+        clearInterval(pomoTick); pomoTick = null;
+        addStudyHours(today(), +(pomoMax / 3600).toFixed(2));
+        btn.textContent = '▶ Start Session';
+        syncTimerFabBadge();
+        renderStudyHours();
+        renderStreakHeatmap();
+        renderHomeDashboard();
+        showToast('🎉 Pomodoro session complete! Hours added to daily goal.');
+      }
+    }, 1000);
+    syncTimerFabBadge();
+  }
+}
+function resetPomo() { setPomodoroPreset(Math.round(pomoMax / 60)); }
+
+let audioCtx = null, activeSoundNode = null, activeSoundExtra = null, activeGainNode = null, activeSoundType = null;
+function stopAmbientSound() {
+  if (activeSoundNode) {
+    try { activeSoundNode.stop(); activeSoundNode.disconnect(); } catch (e) {}
+    activeSoundNode = null;
+  }
+  if (activeSoundExtra) {
+    try { activeSoundExtra.stop(); activeSoundExtra.disconnect(); } catch (e) {}
+    activeSoundExtra = null;
+  }
+  activeSoundType = null;
+  ['brown', 'rain', 'gamma', 'drone'].forEach(k => document.getElementById('snd-' + k)?.classList.remove('primary'));
+}
+function toggleAmbientSound(type) {
+  if (activeSoundType === type) { stopAmbientSound(); return; }
+  stopAmbientSound();
+  audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  activeGainNode = audioCtx.createGain();
+  activeGainNode.gain.value = +document.getElementById('ambientVol').value || 0.15;
+  activeGainNode.connect(audioCtx.destination);
+
+  if (type === 'drone') {
+    const osc = audioCtx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.value = 432;
+    osc.connect(activeGainNode);
+    osc.start();
+    activeSoundNode = osc;
+  } else if (type === 'gamma') {
+    const o1 = audioCtx.createOscillator();
+    const o2 = audioCtx.createOscillator();
+    o1.frequency.value = 200;
+    o2.frequency.value = 240;
+    o1.connect(activeGainNode);
+    o2.connect(activeGainNode);
+    o1.start();
+    o2.start();
+    activeSoundNode = o1;
+    activeSoundExtra = o2;
+  } else {
+    const bufSize = audioCtx.sampleRate * 3;
+    const buffer = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+    const data = buffer.getChannelData(0);
+    let lastOut = 0.0;
+    for (let i = 0; i < bufSize; i++) {
+      const white = Math.random() * 2 - 1;
+      if (type === 'brown') {
+        data[i] = (lastOut + (0.02 * white)) / 1.02;
+        lastOut = data[i];
+        data[i] *= 3.2;
+      } else {
+        data[i] = (lastOut * 0.82) + (white * 0.18);
+        lastOut = data[i];
+      }
+    }
+    const noise = audioCtx.createBufferSource();
+    noise.buffer = buffer;
+    noise.loop = true;
+    noise.connect(activeGainNode);
+    noise.start();
+    activeSoundNode = noise;
+  }
+  activeSoundType = type;
+  document.getElementById('snd-' + type)?.classList.add('primary');
+}
+function updateAmbientVolume(v) {
+  if (activeGainNode) activeGainNode.gain.value = +v;
+}
+
+let heatmapDays = 28;
+function toggleHeatmapRange() {
+  heatmapDays = heatmapDays === 28 ? 84 : 28;
+  const h = document.getElementById('heatmapHeading');
+  const b = document.getElementById('heatmapRangeBtn');
+  if (h) h.textContent = `${heatmapDays}-Day Study Consistency Streak Heatmap`;
+  if (b) b.textContent = heatmapDays === 28 ? 'Show 84-Day Streak' : 'Show 28-Day Streak';
+  renderStreakHeatmap();
+}
+
+function renderStreakHeatmap() {
+  const hm = document.getElementById('streakHeatmap');
+  if (!hm) return;
+  const sessions = studyStore();
+  let activeDays = 0;
+  let cells = '';
+  for (let i = heatmapDays - 1; i >= 0; i--) {
+    const ds = plus(today(), -i);
+    const hrs = sessions.filter(s => s.date === ds).reduce((a, b) => a + (+b.hours || 0), 0);
+    const prac = db.practice.filter(p => p.date === ds).length;
+    const score = hrs + prac * 1.5;
+    if (score > 0) activeDays++;
+    const lv = score === 0 ? 0 : score < 2 ? 1 : score < 4 ? 2 : score < 6 ? 3 : 4;
+    cells += `<div class="hm-cell" data-lv="${lv}" title="${ds}: ${hrs.toFixed(1)}h study, ${prac} practice logs"></div>`;
+  }
+  hm.innerHTML = cells;
+  const box = document.getElementById('streakStatsBox');
+  if (box) box.innerHTML = `Active Study Days (Last ${heatmapDays}d): <b>${activeDays} / ${heatmapDays} days</b>`;
+}
+
