@@ -1,46 +1,25 @@
-const CACHE_NAME = 'neet-os-antigravity-v4';
+const CACHE_NAME = 'neet-tracker-unified-v6';
 const ASSETS = [
   './',
   './index.html',
+  './favicon.svg',
   './manifest.webmanifest',
-  './css/tokens.css',
-  './css/layout.css',
-  './css/components.css',
-  './js/app.js',
-  './js/data/syllabus.js',
-  './js/data/legacySeed.js',
-  './js/data/legacyMigrator.js',
-  './js/core/utils.js',
-  './js/core/state.js',
-  './js/core/firebaseSync.js',
-  './js/engines/planner.js',
-  './js/engines/analytics.js',
-  './js/engines/charts.js',
-  './js/views/home.js',
-  './js/views/overview.js',
-  './js/views/syllabus.js',
-  './js/views/classes.js',
-  './js/views/revision.js',
-  './js/views/calendar.js',
-  './js/views/mocks.js',
-  './js/views/practice.js',
-  './js/views/backlog.js',
-  './js/views/aiIntel.js',
-  './js/views/focus.js',
-  './js/views/settings.js'
+  './css/styles.css',
+  './js/data-core.js',
+  './js/schedule-classes.js',
+  './js/tracker-practice-mocks.js',
+  './js/xlsx-codec.js',
+  './js/calendar-charts-tools.js',
+  './js/ai-firebase-boot.js'
 ];
 
 self.addEventListener('install', event => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(ASSETS)).then(() => self.skipWaiting())
-  );
+  event.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', event => {
   event.waitUntil(
-    caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))
-    ).then(() => self.clients.claim())
+    caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))).then(() => self.clients.claim())
   );
 });
 
@@ -51,7 +30,7 @@ self.addEventListener('fetch', event => {
     fetch(event.request)
       .then(res => {
         const clone = res.clone();
-        caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone)).catch(() => {});
+        caches.open(CACHE_NAME).then(c => c.put(event.request, clone)).catch(() => {});
         return res;
       })
       .catch(() => caches.match(event.request))
