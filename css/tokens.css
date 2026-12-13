@@ -1,0 +1,154 @@
+/* Design tokens & 4 precision themes for NEET OS — Antigravity Edition */
+:root,
+:root[data-theme="obsidian"] {
+  color-scheme: dark;
+  --bg: #050714;
+  --bg-grad:
+    radial-gradient(980px 520px at 10% -8%, rgba(99, 102, 241, 0.24), transparent 62%),
+    radial-gradient(880px 480px at 94% 2%, rgba(45, 212, 191, 0.16), transparent 58%),
+    radial-gradient(820px 520px at 50% 108%, rgba(168, 85, 247, 0.16), transparent 65%),
+    linear-gradient(160deg, #040611 0%, #090d24 52%, #0b0a20 100%);
+  --surface: rgba(15, 20, 44, 0.84);
+  --surface-2: rgba(23, 30, 62, 0.92);
+  --surface-3: #1f2952;
+  --sidebar-bg: rgba(10, 14, 34, 0.92);
+  --line: rgba(139, 157, 232, 0.2);
+  --line-strong: rgba(139, 157, 232, 0.36);
+  --text: #f3f6ff;
+  --muted: #9aa9d1;
+  --primary: #38bdf8;
+  --primary-2: #818cf8;
+  --accent: #2dd4bf;
+  --on-primary: #041326;
+  --ok: #2ee8b6;
+  --warn: #fbbf24;
+  --danger: #fb7185;
+  --purple: #c084fc;
+  --sub-phy: #38bdf8;
+  --sub-chem: #a78bfa;
+  --sub-bot: #34d399;
+  --sub-zoo: #f472b6;
+  --hero-grad: linear-gradient(125deg, rgba(56, 189, 248, 0.16), rgba(129, 140, 248, 0.16) 55%, rgba(45, 212, 191, 0.12));
+  --countdown-bg: linear-gradient(110deg, rgba(88, 58, 175, 0.34), rgba(26, 136, 184, 0.22) 58%, rgba(143, 66, 196, 0.28));
+  --daily-bg: linear-gradient(120deg, rgba(24, 84, 126, 0.44), rgba(55, 41, 138, 0.46) 58%, rgba(116, 42, 163, 0.42));
+  --ring-inner: #101638;
+  --shadow: 0 18px 44px rgba(2, 5, 18, 0.52);
+  --shadow-sm: 0 8px 20px rgba(2, 5, 18, 0.34);
+  --ring-track: rgba(255, 255, 255, 0.1);
+}
+
+:root[data-theme="daylight"] {
+  color-scheme: light;
+  --bg: #f1f5fb;
+  --bg-grad:
+    radial-gradient(960px 460px at 6% -10%, rgba(37, 99, 235, 0.12), transparent 60%),
+    radial-gradient(880px 420px at 96% 0%, rgba(13, 148, 136, 0.1), transparent 58%),
+    linear-gradient(165deg, #eef3fb 0%, #f8faff 55%, #edf4f9 100%);
+  --surface: rgba(255, 255, 255, 0.96);
+  --surface-2: #f4f7fc;
+  --surface-3: #e3ebf7;
+  --sidebar-bg: rgba(255, 255, 255, 0.96);
+  --line: #d4dfef;
+  --line-strong: #b4c6e2;
+  --text: #0f1d36;
+  --muted: #4b5f7e;
+  --primary: #1d4ed8;
+  --primary-2: #0d9488;
+  --accent: #0f766e;
+  --on-primary: #ffffff;
+  --ok: #059669;
+  --warn: #d97706;
+  --danger: #dc2626;
+  --purple: #7c3aed;
+  --sub-phy: #0284c7;
+  --sub-chem: #7c3aed;
+  --sub-bot: #059669;
+  --sub-zoo: #db2777;
+  --hero-grad: linear-gradient(125deg, rgba(29, 78, 216, 0.08), rgba(13, 148, 136, 0.08) 55%, rgba(124, 58, 237, 0.07));
+  --countdown-bg: linear-gradient(110deg, rgba(108, 66, 245, 0.1), rgba(29, 78, 216, 0.1) 58%, rgba(13, 148, 136, 0.1));
+  --daily-bg: linear-gradient(120deg, rgba(13, 148, 136, 0.11), rgba(29, 78, 216, 0.11) 58%, rgba(124, 58, 237, 0.1));
+  --ring-inner: #ffffff;
+  --shadow: 0 12px 32px rgba(15, 29, 54, 0.08);
+  --shadow-sm: 0 4px 12px rgba(15, 29, 54, 0.05);
+  --ring-track: rgba(15, 29, 54, 0.1);
+}
+
+:root[data-theme="aurora"] {
+  color-scheme: dark;
+  --bg: #04161e;
+  --bg-grad:
+    radial-gradient(960px 520px at 8% -10%, rgba(45, 212, 191, 0.22), transparent 62%),
+    radial-gradient(880px 500px at 94% 5%, rgba(56, 189, 248, 0.2), transparent 60%),
+    linear-gradient(155deg, #031018 0%, #07222c 54%, #0b1833 100%);
+  --surface: rgba(8, 34, 44, 0.88);
+  --surface-2: rgba(13, 48, 60, 0.92);
+  --surface-3: #154b5c;
+  --sidebar-bg: rgba(5, 24, 32, 0.94);
+  --line: rgba(78, 226, 198, 0.22);
+  --line-strong: rgba(78, 226, 198, 0.42);
+  --text: #ebfffb;
+  --muted: #93c5bf;
+  --primary: #2dd4bf;
+  --primary-2: #38bdf8;
+  --accent: #a7f3d0;
+  --on-primary: #032024;
+  --ok: #34d399;
+  --warn: #fbbf24;
+  --danger: #fb7185;
+  --purple: #b794f4;
+  --sub-phy: #38bdf8;
+  --sub-chem: #c084fc;
+  --sub-bot: #34d399;
+  --sub-zoo: #f472b6;
+  --hero-grad: linear-gradient(125deg, rgba(45, 212, 191, 0.16), rgba(56, 189, 248, 0.14));
+  --countdown-bg: linear-gradient(110deg, rgba(14, 82, 92, 0.4), rgba(22, 115, 120, 0.28) 58%, rgba(66, 74, 158, 0.32));
+  --daily-bg: linear-gradient(120deg, rgba(10, 76, 84, 0.48), rgba(19, 65, 115, 0.46) 58%, rgba(65, 54, 142, 0.42));
+  --ring-inner: #082c38;
+  --shadow: 0 18px 44px rgba(0, 10, 16, 0.5);
+  --shadow-sm: 0 8px 20px rgba(0, 10, 16, 0.34);
+  --ring-track: rgba(235, 255, 251, 0.12);
+}
+
+:root[data-theme="ink"] {
+  color-scheme: dark;
+  --bg: #08090e;
+  --bg-grad:
+    radial-gradient(920px 460px at 50% -10%, rgba(148, 163, 184, 0.12), transparent 65%),
+    linear-gradient(165deg, #07080d 0%, #0e111a 100%);
+  --surface: rgba(20, 23, 33, 0.94);
+  --surface-2: #191d2b;
+  --surface-3: #252b3f;
+  --sidebar-bg: rgba(13, 15, 22, 0.96);
+  --line: rgba(148, 163, 184, 0.18);
+  --line-strong: rgba(148, 163, 184, 0.35);
+  --text: #f1f5f9;
+  --muted: #94a3b8;
+  --primary: #93c5fd;
+  --primary-2: #5eead4;
+  --accent: #c4b5fd;
+  --on-primary: #081222;
+  --ok: #4ade80;
+  --warn: #facc15;
+  --danger: #f87171;
+  --purple: #c4b5fd;
+  --sub-phy: #60a5fa;
+  --sub-chem: #c084fc;
+  --sub-bot: #4ade80;
+  --sub-zoo: #f472b6;
+  --hero-grad: linear-gradient(125deg, rgba(147, 197, 253, 0.1), rgba(94, 234, 212, 0.08));
+  --countdown-bg: linear-gradient(110deg, rgba(36, 44, 72, 0.5), rgba(28, 58, 84, 0.36) 58%, rgba(54, 40, 86, 0.45));
+  --daily-bg: linear-gradient(120deg, rgba(26, 42, 68, 0.55), rgba(34, 38, 76, 0.52) 58%, rgba(52, 32, 76, 0.48));
+  --ring-inner: #131826;
+  --shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+  --shadow-sm: 0 6px 16px rgba(0, 0, 0, 0.34);
+  --ring-track: rgba(241, 245, 249, 0.1);
+}
+
+:root {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+  --r-sm: 10px;
+  --r-md: 15px;
+  --r-lg: 20px;
+  --sidebar-w: 256px;
+}
