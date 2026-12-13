@@ -210,6 +210,8 @@ function loadDB(injectedObj) {
       else {
         const prev = curById.get(it.id);
         prev.checks = { ...(prev.checks || {}), ...(it.checks || {}) };
+        if (it.chapter) prev.chapter = it.chapter;
+        if (it.topic) prev.topic = it.topic;
         // Keep active (!graduated) if any entry with this id is still active so checks are never wiped
         prev.graduated = prev.graduated && Boolean(it.graduated);
       }

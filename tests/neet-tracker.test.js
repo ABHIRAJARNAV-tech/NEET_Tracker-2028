@@ -235,6 +235,29 @@
     assertEqual(db.currentChapterItems[0].checks.D1, '2026-12-13', 'Preserved D1 completion after sync');
   });
 
+  test('12. Renamed chapter matches by classId without re-spawning unchecked duplicate in Overview', () => {
+    const raw = buildBlankState();
+    raw.blankMode = true;
+    raw.classes = [{
+      id: 'm-rename1', sourceType: 'manual', subject: 'Zoology',
+      chapter: 'Locomotion and Movement', lecture: '0', topic: 'Intro', date: plus(today(), -5), status: 'completed'
+    }];
+    raw.currentChapters.Zoology = 'Locomotion and Movement';
+    raw.currentChapterItems = [
+      { id: 'cur-cls-m-rename1', classId: 'm-rename1', subject: 'Zoology', chapter: 'Locomotion & Movement', topic: 'Lec 0: Intro', date: plus(today(), -5), checks: { D1: today(), D3: today() }, graduated: false },
+      { id: 'cur-cls-m-rename1', classId: 'm-rename1', subject: 'Zoology', chapter: 'Locomotion and Movement', topic: 'Lec 0: Intro', date: plus(today(), -5), checks: { D1: today(), D3: today() }, graduated: false }
+    ];
+    db = loadDB(raw);
+    syncCurrentChaptersFromClassTracker(false);
+    assertEqual(db.currentChapterItems.length, 1, 'Merged by id/classId without respawning unchecked duplicate');
+    assertEqual(db.currentChapterItems[0].chapter, 'Locomotion and Movement', 'Updated chapter spelling cleanly');
+    assertEqual(db.currentChapterItems[0].checks.D1, today(), 'D1 remained checked after reload');
+    assertEqual(db.currentChapterItems[0].checks.D3, today(), 'D3 remained checked after reload');
+    const tasks = getDailyTasksCombined();
+    const curTasks = tasks.filter(t => t.category === 'current' && (t.date <= today() || t.doneDate === today()));
+    assert(curTasks.every(t => t.done && t.doneDate === today()), 'Completed checkpoints move under Completed Today in Overview');
+  });
+
   window.runAllTests = async function () {
     const host = document.getElementById('testResults');
     const sum = document.getElementById('testSummary');

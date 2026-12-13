@@ -676,6 +676,8 @@ let fbApplyingCloud = false;
 let fbLastSyncTime = null;
 let fbPendingPush = false;
 let fbLastPushedTs = 0;
+let fbSyncInFlight = false;
+let fbQueuedWhileInFlight = false;
 
 function rtdbSafeKey(k) {
   return String(k)
@@ -756,7 +758,7 @@ async function putDbToFirebase(ep) {
 }
 
 function flushFirebaseKeepalive() {
-  if (!fbConfig.enabled || fbApplyingCloud || !fbPendingPush) return;
+  if (!fbConfig.enabled || fbApplyingCloud || (!fbPendingPush && !fbSyncInFlight)) return;
   const ep = fbEndpoint();
   if (!ep || !db) return;
   const patchSlice = rtdbTransformKeys({
@@ -795,14 +797,26 @@ function pushToFirebaseCloud(immediate = false) {
   clearTimeout(fbPushTimer);
   setCloudStatusUI('connecting', 'Syncing to Firebase RTDB...');
   const runPush = async () => {
+    if (fbSyncInFlight) {
+      fbQueuedWhileInFlight = true;
+      return;
+    }
+    fbSyncInFlight = true;
+    fbQueuedWhileInFlight = false;
     try {
       await putDbToFirebase(ep);
     } catch (err) {
       setCloudStatusUI('offline', `Offline (${err.message})`);
+    } finally {
+      fbSyncInFlight = false;
+      if (fbQueuedWhileInFlight) {
+        fbQueuedWhileInFlight = false;
+        pushToFirebaseCloud(true);
+      }
     }
   };
   if (immediate) runPush();
-  else fbPushTimer = setTimeout(runPush, 160);
+  else fbPushTimer = setTimeout(runPush, 120);
 }
 
 window.addEventListener('pagehide', flushFirebaseKeepalive);
@@ -947,7 +961,7 @@ window.addEventListener('online', () => {
 const _origSaveDB = saveDB;
 saveDB = function(skipRender = false) {
   _origSaveDB(skipRender);
-  if (!fbApplyingCloud && !window.__NEET_TEST_MODE) pushToFirebaseCloud(!skipRender);
+  if (!fbApplyingCloud && !window.__NEET_TEST_MODE) pushToFirebaseCloud(true);
 };
 
 // ── 18. MASTER RENDER & INITIALIZATION ──

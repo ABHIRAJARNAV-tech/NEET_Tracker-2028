@@ -1,4 +1,4 @@
-const CACHE_NAME = 'neet-tracker-unified-v6';
+const CACHE_NAME = 'neet-tracker-unified-v7';
 const ASSETS = [
   './',
   './index.html',

@@ -140,13 +140,23 @@ function syncCurrentChaptersFromClassTracker(showNotice = false) {
       olderChaps.push(prevCur);
     }
 
+    const activeClassIds = new Set(
+      manualClasses
+        .filter(c => c.chapter.trim().toLowerCase() === latestChap.toLowerCase())
+        .map(c => c.id)
+    );
     olderChaps.forEach(oldCh => {
       if (!db.twoSlotQueues[sub].some(q => q.toLowerCase() === oldCh.toLowerCase())) {
         db.twoSlotQueues[sub].push(oldCh);
         changes++;
       }
       (db.currentChapterItems || []).forEach(it => {
-        if (it.subject === sub && it.chapter.toLowerCase() === oldCh.toLowerCase() && !it.graduated) {
+        if (
+          it.subject === sub &&
+          it.chapter.toLowerCase() === oldCh.toLowerCase() &&
+          !activeClassIds.has(it.classId) &&
+          !it.graduated
+        ) {
           it.graduated = true;
         }
       });
@@ -163,8 +173,11 @@ function syncCurrentChaptersFromClassTracker(showNotice = false) {
         const topicLabel = (c.lecture ? `Lec ${c.lecture}: ` : '') + (c.topic || c.chapter);
         const existing = (db.currentChapterItems || []).find(it =>
           it.subject === sub &&
-          it.chapter.toLowerCase() === latestChap.toLowerCase() &&
-          (it.classId === c.id || it.id === 'cur-cls-' + c.id || (it.topic === topicLabel && it.date === c.date))
+          (
+            it.classId === c.id ||
+            it.id === 'cur-cls-' + c.id ||
+            (it.chapter.toLowerCase() === latestChap.toLowerCase() && it.topic === topicLabel && it.date === c.date)
+          )
         );
         if (!existing) {
           db.currentChapterItems.push({
@@ -178,9 +191,10 @@ function syncCurrentChaptersFromClassTracker(showNotice = false) {
             graduated: false
           });
           changes++;
-        } else if (existing.graduated) {
-          existing.graduated = false;
-          changes++;
+        } else {
+          if (existing.chapter !== latestChap) { existing.chapter = latestChap; changes++; }
+          if (existing.topic !== topicLabel) { existing.topic = topicLabel; changes++; }
+          if (existing.graduated) { existing.graduated = false; changes++; }
         }
       });
   });
@@ -1089,6 +1103,7 @@ function addClassEntry() {
     duration,
     topic: topic || `${chapter} Lecture ${lecture}`,
     status: 'completed',
+    completedDate: date === today() ? date : '',
     sourceType,
     revisions: {}
   };
