@@ -724,8 +724,14 @@ table.sheet-table{width:100%;min-width:0}
 .settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .settings-card{background:var(--surface2);border:1px solid var(--line);border-radius:16px;padding:15px;color:var(--text)}
 .settings-card h3{color:var(--text)}
-.ai-intel-card{background:var(--surface2);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
-.ai-intel-alert{background:color-mix(in srgb,var(--orange) 12%,var(--surface2));border:1px solid color-mix(in srgb,var(--orange) 38%,var(--line));border-radius:14px;padding:13px;margin-top:10px}
+.ai-intel-card{background:var(--surface2);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+.ai-intel-card > div,.ai-intel-card .row,.ai-intel-card .between{min-width:0;max-width:100%}
+.ai-intel-card .eyebrow{white-space:normal;overflow:visible;text-overflow:unset;line-height:1.35;letter-spacing:.9px}
+.ai-radar-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px}
+.ai-radar-item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.ai-radar-item:last-child{border:0}
+.ai-radar-actions{display:flex;gap:6px;flex-wrap:wrap;flex-shrink:0}
+.ai-intel-alert{background:color-mix(in srgb,var(--orange) 12%,var(--surface2));border:1px solid color-mix(in srgb,var(--orange) 38%,var(--line));border-radius:14px;padding:13px;margin-top:10px;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
 
 /* BOTTOM NAVIGATION BAR + CUSTOM SVG STOPWATCH FAB */
 .bottom-nav-shell{
@@ -824,7 +830,10 @@ table.sheet-table{width:100%;min-width:0}
   .home-nav-icon{width:44px;height:44px;border-radius:14px}
   .bottom-nav-shell{width:calc(100% - 14px);gap:7px}
   .timer-fab{width:52px;height:52px;flex-basis:52px}
-  .bottom-nav button{font-size:10px}
+  .bottom-nav button{font-size:9.5px;padding:6px 2px}
+  .ai-intel-card,.ai-intel-alert{padding:12px}
+  .ai-radar-item{flex-direction:column;align-items:flex-start;gap:8px}
+  .ai-radar-actions{width:100%}
 }
 @media(max-width:480px){
   .study-illustration{width:88px;height:88px;min-width:88px;max-width:88px;flex:0 0 88px}

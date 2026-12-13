@@ -337,18 +337,18 @@ function renderAiIntelWidget() {
   const deltaBadge = ai.mockDelta > 0 ? `+${ai.mockDelta} vs last` : ai.mockDelta < 0 ? `${ai.mockDelta} vs last` : 'Steady trend';
 
   contentEl.innerHTML = `
-    <div class="ai-intel-card between" style="gap:16px;flex-wrap:wrap">
-      <div>
+    <div class="ai-intel-card between" style="gap:14px;flex-wrap:wrap">
+      <div style="min-width:0;max-width:100%">
         <div class="eyebrow">PYQ-CALIBRATED EXAM READINESS · ${esc(presetLabel.toUpperCase())}${overrideCnt ? ` (${overrideCnt} CUSTOM)` : ''}</div>
-        <div class="row" style="gap:14px;align-items:baseline;margin-top:4px">
+        <div class="row" style="gap:6px 12px;align-items:baseline;margin-top:4px">
           <span style="font-size:28px;font-weight:950;color:var(--primary);font-family:var(--font-mono)">${ai.confidence}%</span>
-          <span class="small">Projected NEET Band: <b style="color:var(--text)">${ai.projLow}–${ai.projHigh} / 720</b> · ${ai.daysLeft}d to Exam</span>
+          <span class="small" style="line-height:1.4">Projected NEET Band: <b style="color:var(--text)">${ai.projLow}–${ai.projHigh} / 720</b> · ${ai.daysLeft}d to Exam</span>
         </div>
-        <div class="small" style="margin-top:6px">
+        <div class="small" style="margin-top:6px;line-height:1.45">
           PYQ Marks Secured: <b>${ai.capturedMarks}/720</b> (${ai.syllabusPyqPct}%) · Mock (${ai.mockScoreAvg}/720, ${deltaBadge}) · Practice (${ai.practiceAccuracy}%) · NCERT (${ai.totalNcertReads}×)
         </div>
       </div>
-      <div class="row">
+      <div class="row" style="gap:6px">
         <button type="button" class="sm primary" onclick="autoScheduleTopWeakChapters()">📅 Auto-Schedule Top 3 to Calendar</button>
         <span class="tag purple">🎯 Top ROI: ${esc(ai.highestRoiSub)}</span>
         <span class="tag ${roadmap.alertType}">${roadmap.roadmapStatus}</span>
@@ -374,7 +374,7 @@ function renderAiIntelWidget() {
       }).join('')}
     </div>
 
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px">
+    <div class="ai-radar-grid">
       <div class="ai-intel-card">
         <div class="between" style="margin-bottom:8px">
           <b style="color:var(--primary2)">🎯 PYQ-Weighted Bottleneck Radar</b>
@@ -385,16 +385,16 @@ function renderAiIntelWidget() {
           const cEsc = esc(b.chapter).replace(/'/g, "\\'");
           const tEsc = esc(b.tag).replace(/'/g, "\\'");
           return `
-          <div class="metricline" style="align-items:center">
-            <div style="min-width:0">
+          <div class="ai-radar-item">
+            <div style="min-width:0;width:100%">
               <div class="row" style="gap:6px">
                 <span class="tag ${b.tagCls}" style="font-size:10px;padding:1px 6px">${esc(b.tag)}</span>
                 <b style="font-size:12.5px">${esc(b.chapter)}</b>
                 <span class="small">(${esc(b.subject)})</span>
               </div>
-              <div class="small" style="margin-top:2px">${esc(b.reason)}</div>
+              <div class="small" style="margin-top:3px;line-height:1.45">${esc(b.reason)}</div>
             </div>
-            <div class="row" style="gap:5px;flex-shrink:0">
+            <div class="ai-radar-actions">
               <button type="button" class="sm" onclick="aiTimeBlockChapter('${sEsc}','${cEsc}','${tEsc}',1.5,'',${b.marksUpside})" title="Schedule 1.5h focus block today on Calendar">📅 Block</button>
               <button type="button" class="sm" onclick="${b.actionJs}">${esc(b.actionLabel)}</button>
             </div>
@@ -409,15 +409,15 @@ function renderAiIntelWidget() {
             <button type="button" class="sm" onclick="showTab('calendar')">Open Calendar →</button>
           </div>
           ${ai.upcomingBlocks.length ? ai.upcomingBlocks.map(blk => `
-            <div class="metricline" style="align-items:center;padding:6px 0">
-              <div style="min-width:0">
+            <div class="ai-radar-item" style="padding:8px 0">
+              <div style="min-width:0;width:100%">
                 <div class="row" style="gap:6px">
                   <span class="tag blue" style="font-size:10px;padding:1px 6px">${esc(blk.date)} · ${esc(blk.timeSlot || 'Focus')}</span>
                   <b style="font-size:12px">${esc(blk.chapter)}</b>
                 </div>
-                <div class="small">${esc(blk.subject)} · ${esc(blk.task)}${blk.marksPotential ? ` · +${blk.marksPotential}M ROI` : ''}</div>
+                <div class="small" style="margin-top:2px;line-height:1.4">${esc(blk.subject)} · ${esc(blk.task)}${blk.marksPotential ? ` · +${blk.marksPotential}M ROI` : ''}</div>
               </div>
-              <div class="row" style="gap:6px;flex-shrink:0">
+              <div class="ai-radar-actions">
                 <input class="check" type="checkbox" ${blk.done ? 'checked' : ''} onchange="toggleAiTimeBlock('${blk.id}',this.checked)">
                 <button type="button" class="sm danger" onclick="deleteAiTimeBlock('${blk.id}')">✕</button>
               </div>
