@@ -205,6 +205,17 @@
     assertEqual(todaysPendingBacklog.length, 1, 'Today backlog quota decremented (2 - 1 = 1 remaining)');
   });
 
+  test('setStudyHoursForDate overwrites and clears daily study hours cleanly', () => {
+    db = buildBlankState();
+    const ds = today();
+    addStudyHours(ds, 4.1);
+    assertEqual(db.studyLogs[ds], 4.1, 'Added initial 4.1h');
+    setStudyHoursForDate(ds, 2.5);
+    assertEqual(db.studyLogs[ds], 2.5, 'Overwrote exact study hours to 2.5h');
+    setStudyHoursForDate(ds, 0);
+    assertEqual(db.studyLogs[ds], undefined, 'Cleared day when set to 0');
+  });
+
   window.runAllTests = async function () {
     const host = document.getElementById('testResults');
     const sum = document.getElementById('testSummary');

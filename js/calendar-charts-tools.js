@@ -536,6 +536,13 @@ function addStudyHours(dateStr, hrs) {
   db.studyLogs[dateStr] = +(prev + Number(hrs)).toFixed(2);
   saveDB();
 }
+function setStudyHoursForDate(dateStr, hrs) {
+  if (!db.studyLogs || typeof db.studyLogs !== 'object') db.studyLogs = {};
+  const val = Math.max(0, Math.min(24, Number(hrs) || 0));
+  if (val <= 0) delete db.studyLogs[dateStr];
+  else db.studyLogs[dateStr] = +val.toFixed(2);
+  saveDB();
+}
 
 let studyRun = null, studyTick = null;
 
@@ -586,6 +593,12 @@ function studyReset() {
   document.getElementById('timerDisplay').textContent = '00:00:00';
   syncTimerFabBadge();
 }
+function syncManualStudyCurrentBadge() {
+  const d = document.getElementById('manualStudyDate')?.value || today();
+  const cur = Number(db?.studyLogs?.[d]) || 0;
+  const badge = document.getElementById('studyDateCurrentBadge');
+  if (badge) badge.textContent = `${d}: ${cur.toFixed(2).replace(/\.?0+$/, '') || '0'}h`;
+}
 function saveManualStudy() {
   const d = document.getElementById('manualStudyDate').value || today();
   const h = +document.getElementById('manualStudyHours').value;
@@ -594,30 +607,71 @@ function saveManualStudy() {
   document.getElementById('manualStudyHours').value = '';
   renderStudyHours();
   renderStreakHeatmap();
-  showToast(`✓ Logged ${h}h study session for ${d}`);
+  showToast(`✓ Added ${h}h study session for ${d}`);
+}
+function setExactStudyHours() {
+  const d = document.getElementById('manualStudyDate').value || today();
+  const raw = document.getElementById('manualStudyHours').value;
+  const h = Number(raw);
+  if (raw === '' || !isFinite(h) || h < 0 || h > 24) return showToast('Enter exact hours between 0 and 24.', true);
+  setStudyHoursForDate(d, h);
+  document.getElementById('manualStudyHours').value = '';
+  renderStudyHours();
+  renderStreakHeatmap();
+  showToast(h > 0 ? `✓ Set ${d} study hours to ${h}h` : `✓ Cleared study hours for ${d}`);
+}
+function clearStudyDay() {
+  const d = document.getElementById('manualStudyDate').value || today();
+  setStudyHoursForDate(d, 0);
+  document.getElementById('manualStudyHours').value = '';
+  renderStudyHours();
+  renderStreakHeatmap();
+  showToast(`↺ Cleared study hours for ${d}`);
 }
 function renderStudyHours() {
+  syncManualStudyCurrentBadge();
   const arr = studyStore();
   const z = chartCanvas('studyHoursChart');
-  if (!z) return;
-  const { x, w, h } = z;
-  const labels = [], vals = [];
-  for (let i = 6; i >= 0; i--) {
-    const ds = plus(today(), -i);
-    labels.push(ds.slice(5));
-    vals.push(arr.filter(a => a.date === ds).reduce((s, a) => s + (+a.hours || 0), 0));
+  if (z) {
+    const { x, w, h } = z;
+    const labels = [], vals = [];
+    for (let i = 6; i >= 0; i--) {
+      const ds = plus(today(), -i);
+      labels.push(ds.slice(5));
+      vals.push(arr.filter(a => a.date === ds).reduce((s, a) => s + (+a.hours || 0), 0));
+    }
+    const max = Math.max(4, ...vals);
+    x.clearRect(0, 0, w, h);
+    const bw = (w - 60) / 7;
+    vals.forEach((v, i) => {
+      const bx = 35 + i * bw + 8, bh = ((h - 48) * v) / max, by = h - 26 - bh;
+      x.fillStyle = cssv('--primary');
+      x.beginPath(); x.roundRect(bx, by, Math.max(16, bw - 18), Math.max(3, bh), 6); x.fill();
+      x.fillStyle = cssv('--muted'); x.font = '11px system-ui'; x.textAlign = 'center';
+      x.fillText(labels[i], bx + (bw - 18) / 2, h - 8);
+    });
+    const sumEl = document.getElementById('studyHoursSummary');
+    if (sumEl) sumEl.textContent = 'Last 7 days total: ' + vals.reduce((a, b) => a + b, 0).toFixed(1) + ' hours';
   }
-  const max = Math.max(4, ...vals);
-  x.clearRect(0, 0, w, h);
-  const bw = (w - 60) / 7;
-  vals.forEach((v, i) => {
-    const bx = 35 + i * bw + 8, bh = ((h - 48) * v) / max, by = h - 26 - bh;
-    x.fillStyle = cssv('--primary');
-    x.beginPath(); x.roundRect(bx, by, Math.max(16, bw - 18), Math.max(3, bh), 6); x.fill();
-    x.fillStyle = cssv('--muted'); x.font = '11px system-ui'; x.textAlign = 'center';
-    x.fillText(labels[i], bx + (bw - 18) / 2, h - 8);
-  });
-  document.getElementById('studyHoursSummary').textContent = 'Last 7 days total: ' + vals.reduce((a, b) => a + b, 0).toFixed(1) + ' hours';
+  const listEl = document.getElementById('recentStudyLogsList');
+  if (listEl) {
+    const recent = [...arr].filter(r => r.hours > 0).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 7);
+    listEl.innerHTML = recent.length ? `<div style="border-top:1px solid var(--line);padding-top:8px">
+      <div class="small" style="font-weight:800;margin-bottom:4px">✎ Recent Study Logs (Edit or Clear)</div>
+      ${recent.map(r => `
+        <div class="day-task between" style="padding:5px 0">
+          <span><b>${esc(r.date)}</b> ${r.date === today() ? '<span class="tag blue" style="font-size:10px;padding:1px 6px">Today</span>' : ''}</span>
+          <div class="row" style="gap:6px">
+            <input type="number" min="0" max="24" step="0.1" value="${r.hours}" aria-label="Edit hours for ${esc(r.date)}"
+              style="width:74px;height:28px;padding:2px 6px;font-size:12px"
+              onchange="setStudyHoursForDate('${esc(r.date)}', this.value);renderStudyHours();renderStreakHeatmap();showToast('✓ Updated ${esc(r.date)} hours')">
+            <span class="small">h</span>
+            <button type="button" class="sm danger" onclick="setStudyHoursForDate('${esc(r.date)}',0);renderStudyHours();renderStreakHeatmap();showToast('↺ Cleared ${esc(r.date)}')" title="Clear day">✕</button>
+          </div>
+        </div>
+      `).join('')}
+    </div>` : '<div class="small" style="margin-top:6px">No study hours logged yet.</div>';
+  }
 }
 
 let pomoSec = 25 * 60, pomoMax = 25 * 60, pomoTick = null;

@@ -842,7 +842,7 @@ async function startFirebaseSync() {
         renderStudyHours();
         renderStreakHeatmap();
         fbApplyingCloud = false;
-      } else if (studyLogsChanged) {
+      } else if (!localNewer && studyLogsChanged) {
         fbApplyingCloud = true;
         db.studyLogs = { ...(db.studyLogs || {}), ...cloudData.studyLogs };
         try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {}

@@ -1081,12 +1081,18 @@
       <div class="panel">
         <h2>Daily Study Hours &amp; 28-Day Streak Heatmap</h2>
         <div class="row">
-          <div class="field"><label>Date</label><input id="manualStudyDate" type="date"></div>
-          <div class="field"><label>Hours Studied</label><input id="manualStudyHours" type="number" min="0" step="0.25" placeholder="e.g. 6.5"></div>
-          <button class="primary" onclick="saveManualStudy()">＋ Log Hours</button>
+          <div class="field"><label>Date</label><input id="manualStudyDate" type="date" onchange="syncManualStudyCurrentBadge()"></div>
+          <div class="field"><label>Hours Studied</label><input id="manualStudyHours" type="number" min="0" step="0.1" placeholder="e.g. 6.5"></div>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button type="button" class="primary sm" onclick="saveManualStudy()">＋ Add Hours</button>
+          <button type="button" class="sm" onclick="setExactStudyHours()">✎ Set Exact Hours</button>
+          <button type="button" class="sm danger" onclick="clearStudyDay()">↺ Clear Day</button>
+          <span class="tag blue" id="studyDateCurrentBadge">Selected day: 0.0h</span>
         </div>
         <div class="chartbox" style="height:190px"><canvas id="studyHoursChart"></canvas></div>
         <div id="studyHoursSummary" class="small" style="margin-top:6px">Last 7 days total: 0.0 hours</div>
+        <div id="recentStudyLogsList" style="margin-top:10px"></div>
 
         <div class="between" style="margin-top:14px">
           <h3 style="margin:0" id="heatmapHeading">28-Day Study Consistency Streak Heatmap</h3>
