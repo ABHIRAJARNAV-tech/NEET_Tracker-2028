@@ -244,7 +244,8 @@ function currentChapterOccurrences() {
         subject: it.subject,
         chapter: it.chapter,
         topic: it.topic,
-        done: !!(it.checks && it.checks[key])
+        done: !!(it.checks && it.checks[key]),
+        doneDate: (it.checks && it.checks[key]) || ''
       });
     });
     for (let m = 2; m <= 12; m++) {
@@ -259,7 +260,8 @@ function currentChapterOccurrences() {
         subject: it.subject,
         chapter: it.chapter,
         topic: it.topic,
-        done: !!(it.checks && it.checks[key])
+        done: !!(it.checks && it.checks[key]),
+        doneDate: (it.checks && it.checks[key]) || ''
       });
     }
   });
@@ -267,18 +269,20 @@ function currentChapterOccurrences() {
 }
 
 function toggleCurrentChapterCheck(itemId, key, checked) {
-  const it = db.currentChapterItems.find(x => x.id === itemId);
-  if (!it) return;
-  it.checks = it.checks || {};
-  if (checked) {
-    it.checks[key] = today();
-    CUR_STEPS.forEach(([k, n]) => {
-      if (plus(it.date, n) <= today() && !it.checks[k]) it.checks[k] = today();
-    });
-    showToast('✓ Current chapter checkpoint completed');
-  } else {
-    delete it.checks[key];
-  }
+  const matches = (db.currentChapterItems || []).filter(x => x.id === itemId);
+  if (!matches.length) return;
+  matches.forEach(it => {
+    it.checks = it.checks || {};
+    if (checked) {
+      it.checks[key] = today();
+      CUR_STEPS.forEach(([k, n]) => {
+        if (plus(it.date, n) <= today() && !it.checks[k]) it.checks[k] = today();
+      });
+    } else {
+      delete it.checks[key];
+    }
+  });
+  if (checked) showToast('✓ Current chapter checkpoint completed');
   saveDB();
 }
 
@@ -411,33 +415,36 @@ function getDailyTasksCombined() {
     cur = plus(cur, 1);
   }
 
-  // Pending Manual/Imported Classes
-  (db.classes || []).filter(c => c.status === 'pending').forEach(c => {
+  // Pending & Today-Completed Manual/Imported Classes
+  (db.classes || []).filter(c => c.status === 'pending' || (c.status === 'completed' && c.completedDate === ds)).forEach(c => {
+    const isDone = c.status === 'completed';
     tasks.push({
       uid: 'pcls-' + c.id,
       category: 'classes',
-      orderGroup: 1,
-      badge: 'Pending Class',
+      orderGroup: isDone ? 99 : 1,
+      badge: isDone ? 'Class Done' : 'Pending Class',
       badgeColor: 'blue',
       date: c.date || ds,
+      doneDate: c.completedDate || '',
       subject: c.subject,
       title: `${c.chapter} ${c.lecture ? '(Lec ' + c.lecture + ')' : ''}`,
-      detail: c.topic || 'Pending lecture in Class Tracker',
-      done: false,
+      detail: c.topic || 'Lecture in Class Tracker',
+      done: isDone,
       onToggle: `toggleClassStatus('${c.id}')`
     });
   });
 
   // 2 & 3. Current Chapter Revision Checkpoints
-  currentChapterOccurrences().filter(t => t.date <= horizon).forEach(t => {
+  currentChapterOccurrences().filter(t => t.date <= horizon || t.doneDate === ds).forEach(t => {
     const isOverdue = t.date < ds;
     tasks.push({
       uid: `cur-${t.item.id}-${t.key}`,
       category: 'current',
-      orderGroup: isOverdue ? 2 : 3,
+      orderGroup: t.done ? 99 : (isOverdue ? 2 : 3),
       badge: `Current · ${t.label}`,
       badgeColor: 'purple',
       date: t.date,
+      doneDate: t.doneDate || '',
       subject: t.subject,
       title: t.chapter,
       detail: t.topic,
@@ -452,10 +459,11 @@ function getDailyTasksCombined() {
     tasks.push({
       uid: '1s-' + t.checkKey,
       category: 'oneslot',
-      orderGroup: isOverdue ? 4 : 5,
+      orderGroup: t.done ? 99 : (isOverdue ? 4 : 5),
       badge: `1-Slot · Cycle ${t.cycle}`,
       badgeColor: t.isPracticeOnly ? 'purple' : 'blue',
       date: t.date,
+      doneDate: t.doneDate || '',
       subject: t.subject,
       title: t.chapter,
       detail: `${t.taskMode} · Queue #${t.orderIndex}/${t.totalInQueue}`,
@@ -481,7 +489,37 @@ function getDailyTasksCombined() {
     });
   });
 
-  return tasks.sort((a, b) => a.orderGroup - b.orderGroup || a.date.localeCompare(b.date));
+  // 7. Completed Backlog Lectures Today (shown at bottom of Overview)
+  (db.backlogCompletionLog || []).forEach((log, idx) => {
+    if (log.date !== ds) return;
+    const refId = log.logId || String(idx);
+    tasks.push({
+      uid: `bkl-done-${refId}`,
+      category: 'backlog',
+      orderGroup: 99,
+      badge: 'Backlog · Done',
+      badgeColor: 'due',
+      date: ds,
+      doneDate: ds,
+      subject: log.subject,
+      title: `${log.chapter} (Completed Lec)`,
+      detail: 'Completed today from Backlog',
+      done: true,
+      onToggle: `undoBacklogDoneLog('${refId}')`
+    });
+  });
+
+  return tasks.sort((a, b) => Number(a.done) - Number(b.done) || a.orderGroup - b.orderGroup || a.date.localeCompare(b.date));
+}
+
+function handleHomeTaskTick(el) {
+  const row = el ? el.closest('.home-task-row') : null;
+  const fnCallStr = el?.dataset?.fn || '';
+  if (el && el.type === 'checkbox') el.checked = true;
+  if (row) row.classList.add('task-completing');
+  setTimeout(() => {
+    try { if (fnCallStr) (new Function(fnCallStr))(); } catch (e) {}
+  }, 190);
 }
 
 // ── 6. SWIPEABLE HERO CAROUSEL, HOME DASHBOARD & OVERVIEW ──
@@ -623,15 +661,16 @@ function renderHomeDashboard() {
       const tag = t.date < ds ? 'Overdue' : (t.date === ds ? 'Today' : 'Due');
       const safeTitle = esc(t.title || 'Study task');
       const safeDetail = esc(t.detail || t.subject || '');
+      const toggleExpr = esc(t.onToggle.replace(/this\.checked/g, 'true'));
       if (t.category === 'backlog') {
-        return `<div class="home-task-row">
-          <div class="home-task-copy">
+        return `<label class="home-task-row">
+          <span class="home-task-copy">
             <span class="home-task-tag backlog">${tag} · Backlog</span>
             <b>${safeTitle}</b>
             <small>${safeDetail}</small>
-          </div>
-          <button class="sm primary" onclick="${t.onToggle}">Complete 1</button>
-        </div>`;
+          </span>
+          <input class="check" type="checkbox" aria-label="Mark backlog lecture done" data-fn="${toggleExpr}" onchange="handleHomeTaskTick(this)">
+        </label>`;
       }
       return `<label class="home-task-row">
         <span class="home-task-copy">
@@ -639,7 +678,7 @@ function renderHomeDashboard() {
           <b>${safeTitle}</b>
           <small>${safeDetail}</small>
         </span>
-        <input class="check" type="checkbox" ${t.done ? 'checked' : ''} onchange="${t.onToggle}">
+        <input class="check" type="checkbox" ${t.done ? 'checked' : ''} data-fn="${toggleExpr}" onchange="handleHomeTaskTick(this)">
       </label>`;
     }).join('') : '<div class="empty">🎉 All due and overdue tasks for today are completed!</div>';
   }
@@ -662,28 +701,30 @@ function renderDashboard() {
   const allTasks = getDailyTasksCombined();
 
   const filtered = allTasks.filter(t => {
-    if (t.done) return false;
-    if (ovTaskFilterMode === 'today') return t.date <= ds;
-    if (ovTaskFilterMode === 'upcoming') return t.date > ds && t.date <= plus(refDate, 7);
-    if (ovTaskFilterMode === 'classes') return t.category === 'classes' && (t.date <= ds || t.date === refDate);
-    if (ovTaskFilterMode === 'current') return t.category === 'current' && (t.date <= ds || t.date === refDate);
-    if (ovTaskFilterMode === 'oneslot') return t.category === 'oneslot' && (t.date <= ds || t.date === refDate);
-    if (ovTaskFilterMode === 'backlog') return t.category === 'backlog' && (t.date <= ds || t.date === refDate);
-    return t.date <= ds || t.date === refDate;
+    const isTodayOrDoneToday = t.date <= ds || (t.done && t.doneDate === ds);
+    if (ovTaskFilterMode === 'today') return isTodayOrDoneToday;
+    if (ovTaskFilterMode === 'upcoming') return !t.done && t.date > ds && t.date <= plus(refDate, 7);
+    if (ovTaskFilterMode === 'classes') return t.category === 'classes' && (isTodayOrDoneToday || t.date === refDate);
+    if (ovTaskFilterMode === 'current') return t.category === 'current' && (isTodayOrDoneToday || t.date === refDate);
+    if (ovTaskFilterMode === 'oneslot') return t.category === 'oneslot' && (isTodayOrDoneToday || t.date === refDate);
+    if (ovTaskFilterMode === 'backlog') return t.category === 'backlog' && (isTodayOrDoneToday || t.date === refDate);
+    return isTodayOrDoneToday || t.date === refDate;
   });
 
-  filtered.sort((a, b) => a.orderGroup - b.orderGroup || a.date.localeCompare(b.date));
+  filtered.sort((a, b) => Number(a.done) - Number(b.done) || a.orderGroup - b.orderGroup || a.date.localeCompare(b.date));
 
   const box = document.getElementById('overviewRevBox');
   if (box) {
     box.innerHTML = filtered.map(t => {
-      const statusTag = t.date < ds
+      const statusTag = t.done
+        ? `<span class="tag">✓ Completed · ${t.doneDate || t.date}</span>`
+        : t.date < ds
         ? `<span class="tag late">Overdue · ${t.date}</span>`
         : t.date === ds
         ? `<span class="tag due">Today · ${t.date}</span>`
         : `<span class="tag">Upcoming · ${t.date}</span>`;
-      return `<div class="day-task between">
-        <div>
+      return `<div class="day-task between ${t.done ? 'done-row' : ''}">
+        <div style="min-width:0;flex:1">
           <div class="row">
             ${statusTag}
             <span class="tag ${t.badgeColor}">${esc(t.badge)}</span>
@@ -692,8 +733,8 @@ function renderDashboard() {
           </div>
           <div class="small" style="margin-top:2px">${esc(t.detail)}</div>
         </div>
-        <label class="row small" style="cursor:pointer">
-          <input class="check" type="checkbox" ${t.done ? 'checked' : ''} onchange="${t.onToggle}"> Done
+        <label class="row small" style="cursor:pointer;flex-shrink:0">
+          <input class="check" type="checkbox" ${t.done ? 'checked' : ''} onchange="${t.onToggle}"> ${t.done ? 'Done ✓' : 'Done'}
         </label>
       </div>`;
     }).join('') || '<div class="empty">No pending tasks in this tab!</div>';
@@ -810,8 +851,8 @@ function renderOneSlotTab() {
             <span class="tag">${esc(t.taskMode)} · Cycle ${t.cycle} (#${t.orderIndex}/${t.totalInQueue})</span>
           </div>
           <div class="row" style="margin:10px 0 6px;align-items:center">
-            <h3 style="font-size:19px;margin:0;flex:1">${esc(t.chapter)}</h3>
-            <select aria-label="Quick change chapter" style="max-width:240px;height:34px;font-size:12px" onchange="quickSelectSlotChapter('${t.date}','${t.subject}',this.value)">
+            <h3 class="slot-card-title">${esc(t.chapter)}</h3>
+            <select class="slot-card-switch" aria-label="Quick change chapter" onchange="quickSelectSlotChapter('${t.date}','${t.subject}',this.value)">
               ${options.map(ch => `<option value="${esc(ch)}" ${ch === t.chapter ? 'selected' : ''}>Switch: ${esc(ch)}</option>`).join('')}
             </select>
             <button class="sm primary" onclick="openChangeSlotChapterModal('${t.date}','${t.subject}',${t.orderIndex - 1})">✎ Edit Chapter</button>
@@ -847,11 +888,11 @@ function renderOneSlotTab() {
       const options = subQueue.includes(t.chapter) ? subQueue : [t.chapter, ...subQueue];
       return `
       <tr>
-        <td><b>${t.date}</b></td>
+        <td style="white-space:nowrap"><b>${t.date}</b></td>
         <td><span class="tag">${t.subject}</span></td>
         <td>
-          <div class="row" style="flex-wrap:nowrap">
-            <select style="height:32px;font-size:12.5px;font-weight:700;min-width:170px;max-width:210px" onchange="quickSelectSlotChapter('${t.date}','${t.subject}',this.value)">
+          <div class="row" style="flex-wrap:nowrap;gap:6px">
+            <select style="height:32px;font-size:12px;font-weight:700;min-width:120px;max-width:170px" onchange="quickSelectSlotChapter('${t.date}','${t.subject}',this.value)">
               ${options.map(ch => `<option value="${esc(ch)}" ${ch === t.chapter ? 'selected' : ''}>${esc(ch)}</option>`).join('')}
             </select>
             <button class="sm" onclick="openChangeSlotChapterModal('${t.date}','${t.subject}',${t.orderIndex - 1})" title="Edit chapter">✎ Edit</button>
@@ -873,19 +914,19 @@ function renderOneSlotTab() {
           <b>${s} 1-Slot Queue (${list.length} chapters)</b>
           <span class="small">Type to rename · ↑/↓ to reorder</span>
         </div>
-        <div style="max-height:240px;overflow:auto;padding-right:4px">
+        <div style="max-height:240px;overflow-y:auto;overflow-x:hidden;padding-right:2px">
           ${list.map((ch, idx) => `
-            <div class="row" style="margin-bottom:6px;flex-wrap:nowrap">
-              <span class="small" style="width:22px;font-weight:800">#${idx + 1}</span>
-              <input value="${esc(ch)}" style="flex:1;height:32px;font-size:12.5px" onchange="inlineRenameQueueChapter('${s}',${idx},this.value)">
+            <div class="queue-row">
+              <span class="small" style="width:22px;flex-shrink:0;font-weight:800">#${idx + 1}</span>
+              <input value="${esc(ch)}" onchange="inlineRenameQueueChapter('${s}',${idx},this.value)">
               <button class="sm" onclick="inlineMoveQueueChapter('${s}',${idx},-1)" title="Move Up">↑</button>
               <button class="sm" onclick="inlineMoveQueueChapter('${s}',${idx},1)" title="Move Down">↓</button>
               <button class="sm danger" onclick="inlineDeleteQueueChapter('${s}',${idx})" title="Remove">✕</button>
             </div>
           `).join('')}
         </div>
-        <div class="row" style="margin-top:8px">
-          <input id="inlineAddQ-${s}" placeholder="Add new chapter to ${s}..." style="flex:1;height:34px;font-size:12.5px">
+        <div class="queue-add-row">
+          <input id="inlineAddQ-${s}" placeholder="Add new chapter to ${s}...">
           <button class="sm primary" onclick="inlineAddQueueChapter('${s}')">＋ Add</button>
         </div>
       </div>`;
@@ -1131,6 +1172,7 @@ function toggleClassStatus(id) {
   const c = db.classes.find(x => x.id === id);
   if (c) {
     c.status = c.status === 'completed' ? 'pending' : 'completed';
+    c.completedDate = c.status === 'completed' ? today() : '';
     saveDB();
     showToast(`Marked lecture ${c.status}`);
   }

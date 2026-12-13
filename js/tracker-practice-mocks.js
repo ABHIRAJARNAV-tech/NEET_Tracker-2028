@@ -1050,11 +1050,32 @@ function backlogDoneOne(id) {
   const b = db.backlogs.find(x => x.id === id);
   if (b) {
     if (!Array.isArray(db.backlogCompletionLog)) db.backlogCompletionLog = [];
-    db.backlogCompletionLog.push({ date: today(), backlogId: id, subject: b.subject, chapter: b.chapter });
+    db.backlogCompletionLog.push({
+      logId: 'blog-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+      date: today(),
+      backlogId: id,
+      subject: b.subject,
+      chapter: b.chapter,
+      priority: b.priority || 'Medium',
+      target: b.target || ''
+    });
     if (--b.count <= 0) db.backlogs = db.backlogs.filter(x => x.id !== id);
     showToast(`✓ Completed 1 backlog lecture of ${b.chapter}`);
   }
   saveDB();
+}
+function undoBacklogDoneLog(logIdOrIdx) {
+  db.backlogCompletionLog = db.backlogCompletionLog || [];
+  let idx = db.backlogCompletionLog.findIndex(x => x.logId === logIdOrIdx);
+  if (idx < 0 && !isNaN(Number(logIdOrIdx))) idx = Number(logIdOrIdx);
+  const entry = db.backlogCompletionLog[idx];
+  if (!entry) return;
+  db.backlogCompletionLog.splice(idx, 1);
+  const existing = (db.backlogs || []).find(x => x.id === entry.backlogId || (x.subject === entry.subject && x.chapter === entry.chapter));
+  if (existing) existing.count = (Number(existing.count) || 0) + 1;
+  else db.backlogs.push({ id: entry.backlogId || ('b-' + Date.now()), subject: entry.subject, chapter: entry.chapter, count: 1, priority: entry.priority || 'Medium', target: entry.target || '' });
+  saveDB();
+  showToast(`Restored 1 backlog lecture of ${entry.chapter}`);
 }
 function removeBacklog(id) {
   db.backlogs = db.backlogs.filter(x => x.id !== id);
@@ -1070,16 +1091,23 @@ function smartBacklogPlan() {
   const settings = db.backlogSettings || { mode: 'daily', perDay: 3, deadline: '' };
   const rank = { High: 0, Medium: 1, Low: 2 };
   units.sort((a, b) => (rank[a.b.priority] ?? 1) - (rank[b.b.priority] ?? 1) || (a.b.target || '9999').localeCompare(b.b.target || '9999'));
+  const ds = today();
+  const doneTodayCount = (db.backlogCompletionLog || []).filter(x => x.date === ds).length;
   let perDay = Math.max(1, +settings.perDay || 3);
-  let cursor = today();
+  let cursor = ds;
   if (settings.mode === 'deadline' && settings.deadline) {
     const days = Math.max(1, Math.ceil((dateObj(settings.deadline) - dateObj(cursor)) / 86400000) + 1);
-    perDay = Math.max(1, Math.ceil(units.length / days));
+    perDay = Math.max(1, Math.ceil((units.length + doneTodayCount) / days));
   }
   const out = [];
+  let isFirstDay = true;
   while (units.length) {
-    const batch = units.splice(0, perDay);
-    batch.forEach(u => out.push({ ...u, date: cursor }));
+    const batchSize = isFirstDay ? Math.max(0, perDay - doneTodayCount) : perDay;
+    isFirstDay = false;
+    if (batchSize > 0) {
+      const batch = units.splice(0, batchSize);
+      batch.forEach(u => out.push({ ...u, date: cursor }));
+    }
     cursor = plus(cursor, 1);
   }
   return out;

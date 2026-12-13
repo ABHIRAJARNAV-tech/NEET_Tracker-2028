@@ -184,6 +184,27 @@
     }
   });
 
+  test('Daily tasks remove completed from Home filter & place Done after Backlog in Overview', () => {
+    db = buildBlankState();
+    const ds = today();
+    db.oneSlotStartDate = ds;
+    db.backlogSettings = { mode: 'daily', perDay: 2, deadline: '' };
+    db.backlogs.push({ id: 'b-test', subject: 'Chemistry', chapter: 'Chemical Bonding', count: 5, priority: 'High', target: '' });
+    db.twoSlotChecks[`${ds}||${planForOneSlotDay(dateObj(ds).getDay())?.subject || 'Zoology'}`] = ds;
+    backlogDoneOne('b-test');
+
+    const combined = getDailyTasksCombined();
+    const pendingHome = combined.filter(t => t.date <= ds && !t.done);
+    const doneRows = combined.filter(t => t.done);
+    assert(doneRows.length >= 1, 'Completed task entries present for Overview');
+    const firstDoneIdx = combined.findIndex(t => t.done);
+    const lastPendingIdx = combined.reduce((acc, t, idx) => (!t.done ? idx : acc), -1);
+    assert(firstDoneIdx > lastPendingIdx, 'All done tasks sort strictly after pending & backlog tasks');
+
+    const todaysPendingBacklog = pendingHome.filter(t => t.category === 'backlog' && t.date === ds);
+    assertEqual(todaysPendingBacklog.length, 1, 'Today backlog quota decremented (2 - 1 = 1 remaining)');
+  });
+
   window.runAllTests = async function () {
     const host = document.getElementById('testResults');
     const sum = document.getElementById('testSummary');

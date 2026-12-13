@@ -925,18 +925,20 @@ function renderAll() {
   document.getElementById('statAccSub').textContent = pAtt ? `${pCor} correct of ${pAtt} MCQs` : 'Log Practice & Mistake Vault';
 
   renderHomeDashboard();
-  renderDashboard();
-  renderOneSlotTab();
-  renderCurrentChapterTab();
-  renderClasses();
-  renderMockTests();
-  renderPractice();
-  renderMistakeVault();
-  renderBacklogs();
-  renderCalendar();
-  renderAnalyticsCharts();
-  renderChapterTracker();
-  renderAiIntelWidget();
+  const activeTabId = document.querySelector('.content.active')?.id || 'home';
+  if (activeTabId === 'dashboard') renderDashboard();
+  else if (activeTabId === 'revisions' || activeTabId === 'currentChapter') {
+    renderOneSlotTab();
+    renderCurrentChapterTab();
+  }
+  else if (activeTabId === 'classes') renderClasses();
+  else if (activeTabId === 'mockAnalytics') { renderMockTests(); renderAnalyticsCharts(); }
+  else if (activeTabId === 'practice') renderPractice();
+  else if (activeTabId === 'mistakes') renderMistakeVault();
+  else if (activeTabId === 'backlog') renderBacklogs();
+  else if (activeTabId === 'calendar') renderCalendar();
+  else if (activeTabId === 'tracker') renderChapterTracker();
+  else if (activeTabId === 'aiIntel') renderAiIntelWidget();
 }
 
 window.addEventListener('resize', () => {

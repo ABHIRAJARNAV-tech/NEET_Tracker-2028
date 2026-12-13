@@ -202,6 +202,19 @@ function loadDB(injectedObj) {
   if (!x.twoSlotOverrides) x.twoSlotOverrides = {};
   if (!x.currentChapters) x.currentChapters = { Botany: '', Zoology: '', Chemistry: '', Physics: '' };
   if (!Array.isArray(x.currentChapterItems)) x.currentChapterItems = [];
+  if (x.currentChapterItems.length > 1) {
+    const curById = new Map();
+    x.currentChapterItems.forEach(it => {
+      if (!it || !it.id) return;
+      if (!curById.has(it.id)) curById.set(it.id, { ...it, checks: { ...(it.checks || {}) } });
+      else {
+        const prev = curById.get(it.id);
+        prev.checks = { ...(prev.checks || {}), ...(it.checks || {}) };
+        if (it.graduated) prev.graduated = true;
+      }
+    });
+    x.currentChapterItems = [...curById.values()];
+  }
   if (!x.backlogSettings) x.backlogSettings = { mode: 'daily', perDay: 3, deadline: '2026-12-31' };
   if (!Array.isArray(x.backlogCompletionLog)) x.backlogCompletionLog = [];
   if (!Array.isArray(x.mistakeVault)) x.mistakeVault = [];
@@ -319,11 +332,14 @@ function showTab(id) {
   const activeBottom = bottomMap[id] || '';
   document.querySelectorAll('.bottom-nav [data-bottom-tab]').forEach(x => x.classList.toggle('active', x.dataset.bottomTab === activeBottom));
 
-  if (id === 'dashboard') requestAnimationFrame(renderOverviewCharts);
+  if (id === 'dashboard') { renderDashboard(); requestAnimationFrame(renderOverviewCharts); }
   if (id === 'home') requestAnimationFrame(renderHomeDashboard);
-  if (id === 'revisions') showRevisionSubtab('oneslot');
-  if (id === 'classes') populateClassChapterDropdown();
+  if (id === 'revisions') { renderOneSlotTab(); renderCurrentChapterTab(); showRevisionSubtab('oneslot'); }
+  if (id === 'classes') { populateClassChapterDropdown(); renderClasses(); }
   if (id === 'mockAnalytics') requestAnimationFrame(() => { renderMockTests(); renderAnalyticsCharts(); drawMockScoreChart(); });
+  if (id === 'practice') renderPractice();
+  if (id === 'mistakes') renderMistakeVault();
+  if (id === 'backlog') renderBacklogs();
   if (id === 'studyTools') requestAnimationFrame(() => { renderStudyHours(); renderStreakHeatmap(); });
   if (id === 'calendar') renderCalendar();
   if (id === 'tracker') renderChapterTracker();
