@@ -235,6 +235,7 @@ function loadDB(injectedObj) {
   if (!x.oneSlotWeeklyPlan) x.oneSlotWeeklyPlan = buildDefaultOneSlotWeeklyPlan();
   if (!x.pwClassWeeklyPlan) x.pwClassWeeklyPlan = buildDefaultPwClassWeeklyPlan();
   if (!x.studyLogs || typeof x.studyLogs !== 'object') x.studyLogs = {};
+  if (!x.winterChecklist || typeof x.winterChecklist !== 'object') x.winterChecklist = { checked: {}, notes: {}, bondMins: 90 };
   return x;
 }
 
@@ -276,7 +277,8 @@ function buildBlankState() {
     classCalEnd: DEFAULT_CLASS_CAL_END,
     oneSlotWeeklyPlan: buildDefaultOneSlotWeeklyPlan(),
     pwClassWeeklyPlan: buildDefaultPwClassWeeklyPlan(),
-    studyLogs: {}
+    studyLogs: {},
+    winterChecklist: { checked: {}, notes: {}, bondMins: 90 }
   };
 }
 
@@ -344,7 +346,10 @@ function showTab(id) {
   if (id === 'mockAnalytics') requestAnimationFrame(() => { renderMockTests(); renderAnalyticsCharts(); drawMockScoreChart(); });
   if (id === 'practice') renderPractice();
   if (id === 'mistakes') renderMistakeVault();
-  if (id === 'backlog') renderBacklogs();
+  if (id === 'backlog') {
+    renderBacklogs();
+    if (typeof showBacklogSubtab === 'function') showBacklogSubtab(typeof wcActiveSubtab === 'string' ? wcActiveSubtab : 'winter');
+  }
   if (id === 'studyTools') requestAnimationFrame(() => { renderStudyHours(); renderStreakHeatmap(); });
   if (id === 'calendar') renderCalendar();
   if (id === 'tracker') renderChapterTracker();

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'neet-tracker-unified-v7';
+const CACHE_NAME = 'neet-tracker-unified-v8';
 const ASSETS = [
   './',
   './index.html',
@@ -10,6 +10,7 @@ const ASSETS = [
   './js/tracker-practice-mocks.js',
   './js/xlsx-codec.js',
   './js/calendar-charts-tools.js',
+  './js/winter-checklist.js',
   './js/ai-firebase-boot.js'
 ];
 

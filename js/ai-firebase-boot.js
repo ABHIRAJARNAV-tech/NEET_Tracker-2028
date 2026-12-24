@@ -774,7 +774,8 @@ function flushFirebaseKeepalive() {
     aiTimeBlocks: db.aiTimeBlocks || [],
     pyqExamPreset: db.pyqExamPreset || 'avg',
     pyqWeightOverrides: db.pyqWeightOverrides || {},
-    studyLogs: db.studyLogs || {}
+    studyLogs: db.studyLogs || {},
+    winterChecklist: db.winterChecklist || { checked: {}, notes: {}, bondMins: 90 }
   }, true);
   try {
     const body = JSON.stringify(patchSlice);
@@ -997,7 +998,10 @@ function renderAll() {
   else if (activeTabId === 'mockAnalytics') { renderMockTests(); renderAnalyticsCharts(); }
   else if (activeTabId === 'practice') renderPractice();
   else if (activeTabId === 'mistakes') renderMistakeVault();
-  else if (activeTabId === 'backlog') renderBacklogs();
+  else if (activeTabId === 'backlog') {
+    renderBacklogs();
+    if (typeof renderWinterChecklist === 'function') renderWinterChecklist();
+  }
   else if (activeTabId === 'calendar') renderCalendar();
   else if (activeTabId === 'tracker') renderChapterTracker();
   else if (activeTabId === 'aiIntel') renderAiIntelWidget();

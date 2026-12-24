@@ -717,6 +717,7 @@ function renderHomeDashboard() {
       </div>
     `).join('') : '<div class="empty">No current chapters yet. Log a Manual class to add one.</div>';
   }
+  if (typeof renderWinterHomeBanner === 'function') renderWinterHomeBanner();
 }
 
 function renderDashboard() {

@@ -316,6 +316,22 @@
       </div>
     </div>
 
+    <!-- SPECIAL WINTER CHECKLIST BANNER (ABOVE OVERVIEW ICON, LINKS TO BACKLOG) -->
+    <button type="button" id="homeWinterBanner" class="winter-home-banner" onclick="openWinterChecklist()" aria-label="Open Winter Checklist in Backlog section">
+      <span class="wc-home-icon" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="12" y1="2" x2="12" y2="22"/>
+          <line x1="2" y1="12" x2="22" y2="12"/>
+          <path d="M5 5l14 14M19 5L5 19"/>
+        </svg>
+      </span>
+      <span class="wc-home-copy">
+        <span class="wc-home-title-row"><b>Winter Checklist</b><span class="wc-home-pill">Dec 24 – Jan 3</span></span>
+        <span class="wc-home-sub">Rotation (Lec 4–16) · Chemical Bonding (22)</span>
+      </span>
+      <span class="wc-home-right"><strong class="mono">0/35</strong><small>Backlog ↗</small></span>
+    </button>
+
     <!-- GLOSSY DUAL-TONE VECTOR SVG HOME NAVIGATION TILES (8 TILES) -->
     <div class="home-nav-grid" aria-label="Main navigation">
       <button class="home-nav-tile" onclick="showTab('dashboard')">
@@ -982,25 +998,42 @@
     </div>
   </section>
 
-  <!-- 9. BACKLOG TAB -->
+  <!-- 9. BACKLOG TAB (WINTER CHECKLIST + BACKLOG MANAGER SUBTABS) -->
   <section id="backlog" class="content">
     <div class="panel">
-      <h2>Backlog Manager &amp; Smart Daily Planner</h2>
-      <div class="row">
-        <div class="field"><label>Subject</label><select id="bSub"><option>Physics</option><option>Chemistry</option><option>Botany</option><option>Zoology</option></select></div>
-        <div class="field"><label>Chapter</label><input id="bChap" placeholder="Chapter name"></div>
-        <div class="field"><label>Pending Lectures</label><input id="bCount" type="number" min="1" value="1"></div>
-        <div class="field"><label>Priority</label><select id="bPriority"><option>High</option><option>Medium</option><option>Low</option></select></div>
-        <div class="field"><label>Target Date</label><input id="bTarget" type="date"></div>
-        <button class="primary" onclick="addBacklog()">＋ Add Backlog</button>
+      <div class="revision-top-switch">
+        <button type="button" class="revision-subtab active" id="bklSubWinter" onclick="showBacklogSubtab('winter')">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="2" x2="12" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M5 5l14 14M19 5L5 19"/></svg>
+          <span>Winter Checklist</span>
+        </button>
+        <button type="button" class="revision-subtab" id="bklSubManager" onclick="showBacklogSubtab('manager')">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 4.5-9 4.5-9-4.5L12 3z"/><path d="M3 12l9 4.5 9-4.5"/><path d="M3 16.5L12 21l9-4.5"/></svg>
+          <span>Backlog Manager</span>
+        </button>
       </div>
-      <div class="row" style="margin-top:10px">
-        <div class="field"><label>Planning Mode</label><select id="backlogMode" onchange="updatePlannerModeUI()"><option value="daily">Daily Lecture Target</option><option value="deadline">Finish by Target Date</option></select></div>
-        <div class="field" id="dailyTargetField"><label>Backlog Lectures / Day</label><input id="dailyTarget" type="number" min="1" value="3" onchange="updatePlannerModeUI()"></div>
-        <div class="field" id="deadlineField" style="display:none"><label>Planner Finish Date</label><input id="plannerDeadline" type="date" onchange="updatePlannerModeUI()"></div>
+
+      <div id="backlogWinterPane">
+        <div id="winterChecklistContent"></div>
       </div>
-      <div id="backlogTable" style="margin-top:12px"></div>
-      <div id="backlogAIPlan" class="small" style="margin-top:10px"></div>
+
+      <div id="backlogManagerPane" style="display:none">
+        <h2>Backlog Manager &amp; Smart Daily Planner</h2>
+        <div class="row">
+          <div class="field"><label>Subject</label><select id="bSub"><option>Physics</option><option>Chemistry</option><option>Botany</option><option>Zoology</option></select></div>
+          <div class="field"><label>Chapter</label><input id="bChap" placeholder="Chapter name"></div>
+          <div class="field"><label>Pending Lectures</label><input id="bCount" type="number" min="1" value="1"></div>
+          <div class="field"><label>Priority</label><select id="bPriority"><option>High</option><option>Medium</option><option>Low</option></select></div>
+          <div class="field"><label>Target Date</label><input id="bTarget" type="date"></div>
+          <button class="primary" onclick="addBacklog()">＋ Add Backlog</button>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <div class="field"><label>Planning Mode</label><select id="backlogMode" onchange="updatePlannerModeUI()"><option value="daily">Daily Lecture Target</option><option value="deadline">Finish by Target Date</option></select></div>
+          <div class="field" id="dailyTargetField"><label>Backlog Lectures / Day</label><input id="dailyTarget" type="number" min="1" value="3" onchange="updatePlannerModeUI()"></div>
+          <div class="field" id="deadlineField" style="display:none"><label>Planner Finish Date</label><input id="plannerDeadline" type="date" onchange="updatePlannerModeUI()"></div>
+        </div>
+        <div id="backlogTable" style="margin-top:12px"></div>
+        <div id="backlogAIPlan" class="small" style="margin-top:10px"></div>
+      </div>
     </div>
   </section>
 
@@ -1315,6 +1348,7 @@
 <script src="./js/tracker-practice-mocks.js"></script>
 <script src="./js/xlsx-codec.js"></script>
 <script src="./js/calendar-charts-tools.js"></script>
+<script src="./js/winter-checklist.js"></script>
 <script src="./js/ai-firebase-boot.js"></script>
 </body>
 </html>
