@@ -1050,15 +1050,21 @@ function backlogDoneOne(id) {
   const b = db.backlogs.find(x => x.id === id);
   if (b) {
     if (!Array.isArray(db.backlogCompletionLog)) db.backlogCompletionLog = [];
-    db.backlogCompletionLog.push({
-      logId: 'blog-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+    const logId = 'blog-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+    const entry = {
+      logId,
       date: today(),
       backlogId: id,
       subject: b.subject,
       chapter: b.chapter,
       priority: b.priority || 'Medium',
       target: b.target || ''
-    });
+    };
+    if (typeof wcOnExternalBacklogDone === 'function') {
+      const matchedTaskId = wcOnExternalBacklogDone(entry);
+      if (matchedTaskId) entry.wcTaskId = matchedTaskId;
+    }
+    db.backlogCompletionLog.push(entry);
     if (--b.count <= 0) db.backlogs = db.backlogs.filter(x => x.id !== id);
     showToast(`✓ Completed 1 backlog lecture of ${b.chapter}`);
   }
@@ -1074,6 +1080,7 @@ function undoBacklogDoneLog(logIdOrIdx) {
   const existing = (db.backlogs || []).find(x => x.id === entry.backlogId || (x.subject === entry.subject && x.chapter === entry.chapter));
   if (existing) existing.count = (Number(existing.count) || 0) + 1;
   else db.backlogs.push({ id: entry.backlogId || ('b-' + Date.now()), subject: entry.subject, chapter: entry.chapter, count: 1, priority: entry.priority || 'Medium', target: entry.target || '' });
+  if (typeof wcOnExternalBacklogUndo === 'function') wcOnExternalBacklogUndo(entry);
   saveDB();
   showToast(`Restored 1 backlog lecture of ${entry.chapter}`);
 }

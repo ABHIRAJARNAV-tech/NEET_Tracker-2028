@@ -235,7 +235,9 @@ function loadDB(injectedObj) {
   if (!x.oneSlotWeeklyPlan) x.oneSlotWeeklyPlan = buildDefaultOneSlotWeeklyPlan();
   if (!x.pwClassWeeklyPlan) x.pwClassWeeklyPlan = buildDefaultPwClassWeeklyPlan();
   if (!x.studyLogs || typeof x.studyLogs !== 'object') x.studyLogs = {};
-  if (!x.winterChecklist || typeof x.winterChecklist !== 'object') x.winterChecklist = { checked: {}, notes: {}, bondMins: 90 };
+  if (!x.winterChecklist || typeof x.winterChecklist !== 'object') {
+    x.winterChecklist = { checked: {}, notes: {}, bondMins: 90, syncedBacklogIds: {}, syncedBacklogMeta: {} };
+  }
   return x;
 }
 
@@ -278,7 +280,7 @@ function buildBlankState() {
     oneSlotWeeklyPlan: buildDefaultOneSlotWeeklyPlan(),
     pwClassWeeklyPlan: buildDefaultPwClassWeeklyPlan(),
     studyLogs: {},
-    winterChecklist: { checked: {}, notes: {}, bondMins: 90 }
+    winterChecklist: { checked: {}, notes: {}, bondMins: 90, syncedBacklogIds: {}, syncedBacklogMeta: {} }
   };
 }
 
