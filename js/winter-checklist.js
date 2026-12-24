@@ -1,35 +1,37 @@
-// ── WINTER BACKLOG CHECKLIST (Dec 24 – Jan 4) ──
+// ── WINTER BACKLOG CHECKLIST (Dec 24 – Jan 3) ──
 // Premium Nebula Study OS UI + Two-Way Reversible Auto-Sync with Backlog Manager & Firebase RTDB.
 // Tracks Rotation (Lec 4–16 · 13 left @ 1h45m), Chemical Bonding (Lec 1–22 @ 1h15m/1h30m),
 // daily PW Arjuna live/revision slots, and parked Units (3) + Mech. Solids (2).
+// Dec 25 (Christmas) is a full holiday with 4 lectures (Rot 5–6 + Bond 1–2),
+// finishing Rotation on Dec 30, Bonding on Jan 2, and Units + Mech. Solids on Sun Jan 3!
 
 const WC_BACKLOG_MAP = {
   rotation: {
     subject: 'Physics',
     chapter: 'Rotation',
     priority: 'High',
-    target: '2026-12-31',
+    target: '2026-12-30',
     match: x => x.subject === 'Physics' && /rotat/i.test(x.chapter || '')
   },
   bonding: {
     subject: 'Chemistry',
     chapter: 'Chemical Bonding',
     priority: 'High',
-    target: '2027-01-03',
+    target: '2027-01-02',
     match: x => x.subject === 'Chemistry' && /chemical\s*bond/i.test(x.chapter || '')
   },
   units: {
     subject: 'Physics',
     chapter: 'Unit and Measurement',
     priority: 'Low',
-    target: '2027-01-15',
+    target: '2027-01-03',
     match: x => x.subject === 'Physics' && /unit/i.test(x.chapter || '')
   },
   mech: {
     subject: 'Physics',
     chapter: 'Mechanical Properties of Solids',
     priority: 'Medium',
-    target: '2027-01-04',
+    target: '2027-01-03',
     match: x => x.subject === 'Physics' && /mechanical.*solid/i.test(x.chapter || '')
   }
 };
@@ -56,12 +58,14 @@ const WC_DAYS = [
     shortDow: 'Fri',
     phase: 'warmup',
     label: 'Fri, 25 Dec',
-    tag: 'Christmas · Head Start',
-    liveInfo: 'Check PW holiday notice',
-    milestone: 'Rot Lec 5/16 · Bond 1/22',
+    tag: 'Christmas Holiday · 4 Lec',
+    liveInfo: 'Holiday — check if PW live is off',
+    milestone: 'Rot Lec 6/16 · Bond 2/22',
     tasks: [
-      { id: 'rot-5', code: 'L5', cat: 'rotation', backlogKey: 'rotation', title: 'Rotation — Lec 5', detail: 'Include in-class numericals', fixedMins: 105 },
-      { id: 'bond-1', code: 'B1', cat: 'bonding', backlogKey: 'bonding', title: 'Chemical Bonding — Lec 1', detail: 'Use PW annotated slide PDF', varBond: true },
+      { id: 'rot-5', code: 'L5', cat: 'rotation', backlogKey: 'rotation', title: 'Rotation — Lec 5', detail: '7:30–9:15 AM · Include in-class numericals', fixedMins: 105 },
+      { id: 'rot-6', code: 'L6', cat: 'rotation', backlogKey: 'rotation', title: 'Rotation — Lec 6', detail: '9:35–11:20 AM · Include in-class numericals', fixedMins: 105 },
+      { id: 'bond-1', code: 'B1', cat: 'bonding', backlogKey: 'bonding', title: 'Chemical Bonding — Lec 1', detail: '11:45 AM–1:15 PM · PW annotated slide PDF', varBond: true },
+      { id: 'bond-2', code: 'B2', cat: 'bonding', backlogKey: 'bonding', title: 'Chemical Bonding — Lec 2', detail: '2:15–3:45 PM · PW annotated slide PDF', varBond: true },
       { id: 'live-25', code: 'PW', cat: 'live', title: 'PW Live / Revision (if class is on)', detail: 'Skip check if PW cancels Christmas slot', fixedMins: 0 }
     ]
   },
@@ -73,9 +77,9 @@ const WC_DAYS = [
     label: 'Sat, 26 Dec',
     tag: 'Warm-Up · School Day',
     liveInfo: 'PW Live 4:00–8:30 PM',
-    milestone: 'Rot Lec 6/16 before holiday',
+    milestone: 'Rot Lec 7/16 before holiday',
     tasks: [
-      { id: 'rot-6', code: 'L6', cat: 'rotation', backlogKey: 'rotation', title: 'Rotation — Lec 6', detail: 'Include in-class numericals', fixedMins: 105 },
+      { id: 'rot-7', code: 'L7', cat: 'rotation', backlogKey: 'rotation', title: 'Rotation — Lec 7', detail: 'Include in-class numericals', fixedMins: 105 },
       { id: 'live-26', code: 'PW', cat: 'live', title: 'PW Live Arjuna (4:00–8:30 PM)', detail: 'Both live slots — stay caught up', fixedMins: 0 },
       { id: 'rev-26', code: 'RV', cat: 'live', title: 'Night Wrap: Same-day live notes', detail: 'Prep desk for Sun 7 AM start', fixedMins: 0 }
     ]
@@ -88,13 +92,13 @@ const WC_DAYS = [
     label: 'Sun, 27 Dec',
     tag: 'Holiday Day 1 · No Live PW',
     liveInfo: 'No live class — full backlog day',
-    milestone: 'Rot Lec 9/16 · Bond 3/22',
+    milestone: 'Rot Lec 10/16 · Bond 4/22',
     tasks: [
-      { id: 'rot-7', code: 'L7', cat: 'rotation', backlogKey: 'rotation', title: 'Rotation — Lec 7', detail: 'Morning power block', fixedMins: 105 },
       { id: 'rot-8', code: 'L8', cat: 'rotation', backlogKey: 'rotation', title: 'Rotation — Lec 8', detail: 'Morning power block', fixedMins: 105 },
-      { id: 'rot-9', code: 'L9', cat: 'rotation', backlogKey: 'rotation', title: 'Rotation — Lec 9', detail: 'Early afternoon block', fixedMins: 105 },
-      { id: 'bond-2', code: 'B2', cat: 'bonding', backlogKey: 'bonding', title: 'Chemical Bonding — Lec 2', detail: 'Afternoon block', varBond: true },
-      { id: 'bond-3', code: 'B3', cat: 'bonding', backlogKey: 'bonding', title: 'Chemical Bonding — Lec 3', detail: 'Early evening block', varBond: true }
+      { id: 'rot-9', code: 'L9', cat: 'rotation', backlogKey: 'rotation', title: 'Rotation — Lec 9', detail: 'Morning power block', fixedMins: 105 },
+      { id: 'rot-10', code: 'L10', cat: 'rotation', backlogKey: 'rotation', title: 'Rotation — Lec 10', detail: 'Early afternoon block', fixedMins: 105 },
+      { id: 'bond-3', code: 'B3', cat: 'bonding', backlogKey: 'bonding', title: 'Chemical Bonding — Lec 3', detail: 'Afternoon block', varBond: true },
+      { id: 'bond-4', code: 'B4', cat: 'bonding', backlogKey: 'bonding', title: 'Chemical Bonding — Lec 4', detail: 'Early evening block', varBond: true }
     ]
   },
   {
@@ -105,12 +109,12 @@ const WC_DAYS = [
     label: 'Mon, 28 Dec',
     tag: 'Holiday Day 2',
     liveInfo: 'PW Live 4:00–8:30 PM',
-    milestone: 'Rot Lec 11/16 · Bond 5/22',
+    milestone: 'Rot Lec 12/16 · Bond 6/22',
     tasks: [
-      { id: 'rot-10', code: 'L10', cat: 'rotation', backlogKey: 'rotation', title: 'Rotation — Lec 10', detail: '7:00–8:45 AM', fixedMins: 105 },
-      { id: 'rot-11', code: 'L11', cat: 'rotation', backlogKey: 'rotation', title: 'Rotation — Lec 11', detail: '9:05–10:50 AM', fixedMins: 105 },
-      { id: 'bond-4', code: 'B4', cat: 'bonding', backlogKey: 'bonding', title: 'Chemical Bonding — Lec 4', detail: '11:15 AM–12:45 PM', varBond: true },
-      { id: 'bond-5', code: 'B5', cat: 'bonding', backlogKey: 'bonding', title: 'Chemical Bonding — Lec 5', detail: '1:45–3:15 PM', varBond: true },
+      { id: 'rot-11', code: 'L11', cat: 'rotation', backlogKey: 'rotation', title: 'Rotation — Lec 11', detail: '7:00–8:45 AM', fixedMins: 105 },
+      { id: 'rot-12', code: 'L12', cat: 'rotation', backlogKey: 'rotation', title: 'Rotation — Lec 12', detail: '9:05–10:50 AM', fixedMins: 105 },
+      { id: 'bond-5', code: 'B5', cat: 'bonding', backlogKey: 'bonding', title: 'Chemical Bonding — Lec 5', detail: '11:15 AM–12:45 PM', varBond: true },
+      { id: 'bond-6', code: 'B6', cat: 'bonding', backlogKey: 'bonding', title: 'Chemical Bonding — Lec 6', detail: '1:45–3:15 PM', varBond: true },
       { id: 'live-28', code: 'PW', cat: 'live', title: 'PW Live Arjuna (4:00–8:30 PM)', detail: 'Zero new backlog', fixedMins: 0 },
       { id: 'rev-28', code: 'RV', cat: 'live', title: 'Night Wrap: Live notes revision', detail: '9:15–10:15 PM', fixedMins: 0 }
     ]
@@ -123,12 +127,12 @@ const WC_DAYS = [
     label: 'Tue, 29 Dec',
     tag: 'Holiday Day 3',
     liveInfo: 'PW Live 4:00–8:30 PM',
-    milestone: 'Rot Lec 13/16 · Bond 7/22',
+    milestone: 'Rot Lec 14/16 · Bond 8/22',
     tasks: [
-      { id: 'rot-12', code: 'L12', cat: 'rotation', backlogKey: 'rotation', title: 'Rotation — Lec 12', detail: '7:00–8:45 AM', fixedMins: 105 },
-      { id: 'rot-13', code: 'L13', cat: 'rotation', backlogKey: 'rotation', title: 'Rotation — Lec 13', detail: '9:05–10:50 AM', fixedMins: 105 },
-      { id: 'bond-6', code: 'B6', cat: 'bonding', backlogKey: 'bonding', title: 'Chemical Bonding — Lec 6', detail: '11:15 AM–12:45 PM', varBond: true },
-      { id: 'bond-7', code: 'B7', cat: 'bonding', backlogKey: 'bonding', title: 'Chemical Bonding — Lec 7', detail: '1:45–3:15 PM', varBond: true },
+      { id: 'rot-13', code: 'L13', cat: 'rotation', backlogKey: 'rotation', title: 'Rotation — Lec 13', detail: '7:00–8:45 AM', fixedMins: 105 },
+      { id: 'rot-14', code: 'L14', cat: 'rotation', backlogKey: 'rotation', title: 'Rotation — Lec 14', detail: '9:05–10:50 AM', fixedMins: 105 },
+      { id: 'bond-7', code: 'B7', cat: 'bonding', backlogKey: 'bonding', title: 'Chemical Bonding — Lec 7', detail: '11:15 AM–12:45 PM', varBond: true },
+      { id: 'bond-8', code: 'B8', cat: 'bonding', backlogKey: 'bonding', title: 'Chemical Bonding — Lec 8', detail: '1:45–3:15 PM', varBond: true },
       { id: 'live-29', code: 'PW', cat: 'live', title: 'PW Live Arjuna (4:00–8:30 PM)', detail: 'Zero new backlog', fixedMins: 0 },
       { id: 'rev-29', code: 'RV', cat: 'live', title: 'Night Wrap: Live notes revision', detail: '9:15–10:15 PM', fixedMins: 0 }
     ]
@@ -139,14 +143,15 @@ const WC_DAYS = [
     shortDow: 'Wed',
     phase: 'holiday',
     label: 'Wed, 30 Dec',
-    tag: 'Holiday Day 4',
+    tag: 'Holiday Day 4 · Rotation Finish',
     liveInfo: 'PW Live 4:00–8:30 PM',
-    milestone: 'Rot Lec 15/16 · Bond 9/22',
+    milestone: 'ROTATION DONE (Lec 16/16) · Bond 10/22',
+    celebrate: { key: 'rot-16', text: 'Rotation Mastered! All 16 lectures cleared a day early!' },
     tasks: [
-      { id: 'rot-14', code: 'L14', cat: 'rotation', backlogKey: 'rotation', title: 'Rotation — Lec 14', detail: '7:00–8:45 AM', fixedMins: 105 },
-      { id: 'rot-15', code: 'L15', cat: 'rotation', backlogKey: 'rotation', title: 'Rotation — Lec 15', detail: '9:05–10:50 AM', fixedMins: 105 },
-      { id: 'bond-8', code: 'B8', cat: 'bonding', backlogKey: 'bonding', title: 'Chemical Bonding — Lec 8', detail: '11:15 AM–12:45 PM', varBond: true },
-      { id: 'bond-9', code: 'B9', cat: 'bonding', backlogKey: 'bonding', title: 'Chemical Bonding — Lec 9', detail: '1:45–3:15 PM', varBond: true },
+      { id: 'rot-15', code: 'L15', cat: 'rotation', backlogKey: 'rotation', title: 'Rotation — Lec 15', detail: '7:00–8:45 AM', fixedMins: 105 },
+      { id: 'rot-16', code: 'L16', cat: 'rotation', backlogKey: 'rotation', title: 'Rotation — Lec 16 (Final!)', detail: '9:05–10:50 AM · Auto-clears chapter in Backlog', fixedMins: 105 },
+      { id: 'bond-9', code: 'B9', cat: 'bonding', backlogKey: 'bonding', title: 'Chemical Bonding — Lec 9', detail: '11:15 AM–12:45 PM', varBond: true },
+      { id: 'bond-10', code: 'B10', cat: 'bonding', backlogKey: 'bonding', title: 'Chemical Bonding — Lec 10', detail: '1:45–3:15 PM', varBond: true },
       { id: 'live-30', code: 'PW', cat: 'live', title: 'PW Live Arjuna (4:00–8:30 PM)', detail: 'Zero new backlog', fixedMins: 0 },
       { id: 'rev-30', code: 'RV', cat: 'live', title: 'Night Wrap: Live notes revision', detail: '9:15–10:15 PM', fixedMins: 0 }
     ]
@@ -157,15 +162,14 @@ const WC_DAYS = [
     shortDow: 'Thu',
     phase: 'holiday',
     label: 'Thu, 31 Dec',
-    tag: 'Holiday Day 5 · Rotation Finish',
+    tag: 'Holiday Day 5',
     liveInfo: 'PW Live 4:00–8:30 PM',
-    milestone: 'ROTATION DONE (Lec 16/16) · Bond 12/22',
-    celebrate: { key: 'rot-16', text: 'Rotation Mastered! All 16 lectures cleared.' },
+    milestone: 'Bond 14/22',
     tasks: [
-      { id: 'rot-16', code: 'L16', cat: 'rotation', backlogKey: 'rotation', title: 'Rotation — Lec 16 (Final!)', detail: '7:00–8:45 AM · Auto-clears chapter in Backlog', fixedMins: 105 },
-      { id: 'bond-10', code: 'B10', cat: 'bonding', backlogKey: 'bonding', title: 'Chemical Bonding — Lec 10', detail: '9:05–10:35 AM', varBond: true },
-      { id: 'bond-11', code: 'B11', cat: 'bonding', backlogKey: 'bonding', title: 'Chemical Bonding — Lec 11', detail: '11:00 AM–12:30 PM', varBond: true },
-      { id: 'bond-12', code: 'B12', cat: 'bonding', backlogKey: 'bonding', title: 'Chemical Bonding — Lec 12', detail: '1:45–3:15 PM', varBond: true },
+      { id: 'bond-11', code: 'B11', cat: 'bonding', backlogKey: 'bonding', title: 'Chemical Bonding — Lec 11', detail: 'Morning slot 1', varBond: true },
+      { id: 'bond-12', code: 'B12', cat: 'bonding', backlogKey: 'bonding', title: 'Chemical Bonding — Lec 12', detail: 'Morning slot 2', varBond: true },
+      { id: 'bond-13', code: 'B13', cat: 'bonding', backlogKey: 'bonding', title: 'Chemical Bonding — Lec 13', detail: 'Midday slot 1', varBond: true },
+      { id: 'bond-14', code: 'B14', cat: 'bonding', backlogKey: 'bonding', title: 'Chemical Bonding — Lec 14', detail: 'Afternoon slot 2', varBond: true },
       { id: 'live-31', code: 'PW', cat: 'live', title: 'PW Live Arjuna (4:00–8:30 PM)', detail: 'Zero new backlog', fixedMins: 0 },
       { id: 'rev-31', code: 'RV', cat: 'live', title: 'Night Wrap: Live notes revision', detail: '9:15–10:15 PM', fixedMins: 0 }
     ]
@@ -178,13 +182,13 @@ const WC_DAYS = [
     label: 'Fri, 1 Jan',
     tag: 'Holiday Day 6 · New Year',
     liveInfo: 'Check PW New Year schedule',
-    milestone: 'Bond 16/22 (bonus slot if PW off)',
+    milestone: 'Bond 18/22 (bonus slot if PW off)',
     tasks: [
-      { id: 'bond-13', code: 'B13', cat: 'bonding', backlogKey: 'bonding', title: 'Chemical Bonding — Lec 13', detail: 'Morning slot 1', varBond: true },
-      { id: 'bond-14', code: 'B14', cat: 'bonding', backlogKey: 'bonding', title: 'Chemical Bonding — Lec 14', detail: 'Morning slot 2', varBond: true },
-      { id: 'bond-15', code: 'B15', cat: 'bonding', backlogKey: 'bonding', title: 'Chemical Bonding — Lec 15', detail: 'Midday slot 1', varBond: true },
-      { id: 'bond-16', code: 'B16', cat: 'bonding', backlogKey: 'bonding', title: 'Chemical Bonding — Lec 16', detail: 'Afternoon slot 2', varBond: true },
-      { id: 'live-01', code: 'PW', cat: 'live', title: 'PW Live Arjuna (or +1–2 Bond buffer)', detail: 'If PW is off, shift Jan 2 lectures up', fixedMins: 0 },
+      { id: 'bond-15', code: 'B15', cat: 'bonding', backlogKey: 'bonding', title: 'Chemical Bonding — Lec 15', detail: 'Morning slot 1', varBond: true },
+      { id: 'bond-16', code: 'B16', cat: 'bonding', backlogKey: 'bonding', title: 'Chemical Bonding — Lec 16', detail: 'Morning slot 2', varBond: true },
+      { id: 'bond-17', code: 'B17', cat: 'bonding', backlogKey: 'bonding', title: 'Chemical Bonding — Lec 17', detail: 'Midday slot 1', varBond: true },
+      { id: 'bond-18', code: 'B18', cat: 'bonding', backlogKey: 'bonding', title: 'Chemical Bonding — Lec 18', detail: 'Afternoon slot 2', varBond: true },
+      { id: 'live-01', code: 'PW', cat: 'live', title: 'PW Live Arjuna (or +1–2 Bond buffer)', detail: 'If PW is off, pull Jan 2 lectures up', fixedMins: 0 },
       { id: 'rev-01', code: 'RV', cat: 'live', title: 'Night Wrap: Live notes revision', detail: '9:15–10:15 PM', fixedMins: 0 }
     ]
   },
@@ -194,14 +198,15 @@ const WC_DAYS = [
     shortDow: 'Sat',
     phase: 'holiday',
     label: 'Sat, 2 Jan',
-    tag: 'Holiday Day 7',
+    tag: 'Holiday Day 7 · Bonding Finish',
     liveInfo: 'PW Live 4:00–8:30 PM',
-    milestone: 'Bond 20/22',
+    milestone: 'BONDING DONE (22/22) — Both core chapters cleared!',
+    celebrate: { key: 'bond-22', text: 'Chemical Bonding Complete! All 35 core lectures wiped by Jan 2!' },
     tasks: [
-      { id: 'bond-17', code: 'B17', cat: 'bonding', backlogKey: 'bonding', title: 'Chemical Bonding — Lec 17', detail: 'Morning slot 1', varBond: true },
-      { id: 'bond-18', code: 'B18', cat: 'bonding', backlogKey: 'bonding', title: 'Chemical Bonding — Lec 18', detail: 'Morning slot 2', varBond: true },
-      { id: 'bond-19', code: 'B19', cat: 'bonding', backlogKey: 'bonding', title: 'Chemical Bonding — Lec 19', detail: 'Midday slot 1', varBond: true },
-      { id: 'bond-20', code: 'B20', cat: 'bonding', backlogKey: 'bonding', title: 'Chemical Bonding — Lec 20', detail: 'Afternoon slot 2', varBond: true },
+      { id: 'bond-19', code: 'B19', cat: 'bonding', backlogKey: 'bonding', title: 'Chemical Bonding — Lec 19', detail: 'Morning slot 1', varBond: true },
+      { id: 'bond-20', code: 'B20', cat: 'bonding', backlogKey: 'bonding', title: 'Chemical Bonding — Lec 20', detail: 'Morning slot 2', varBond: true },
+      { id: 'bond-21', code: 'B21', cat: 'bonding', backlogKey: 'bonding', title: 'Chemical Bonding — Lec 21', detail: 'Midday slot 1', varBond: true },
+      { id: 'bond-22', code: 'B22', cat: 'bonding', backlogKey: 'bonding', title: 'Chemical Bonding — Lec 22 (Final!)', detail: 'Afternoon slot 2 · Auto-clears chapter in Backlog', varBond: true },
       { id: 'live-02', code: 'PW', cat: 'live', title: 'PW Live Arjuna (4:00–8:30 PM)', detail: 'Zero new backlog', fixedMins: 0 },
       { id: 'rev-02', code: 'RV', cat: 'live', title: 'Night Wrap: Live notes revision', detail: '9:15–10:15 PM', fixedMins: 0 }
     ]
@@ -210,25 +215,10 @@ const WC_DAYS = [
     id: '2027-01-03',
     shortDay: '03',
     shortDow: 'Sun',
-    phase: 'holiday',
-    label: 'Sun, 3 Jan',
-    tag: 'Holiday Day 8 · Bonding Finish',
-    liveInfo: 'No live class — morning finish!',
-    milestone: 'BONDING DONE (22/22) · Open PM',
-    celebrate: { key: 'bond-22', text: 'Chemical Bonding Complete! All 22 lectures cleared.' },
-    tasks: [
-      { id: 'bond-21', code: 'B21', cat: 'bonding', backlogKey: 'bonding', title: 'Chemical Bonding — Lec 21', detail: '7:30–9:00 AM', varBond: true },
-      { id: 'bond-22', code: 'B22', cat: 'bonding', backlogKey: 'bonding', title: 'Chemical Bonding — Lec 22 (Final!)', detail: '9:15–10:45 AM · Auto-clears chapter in Backlog', varBond: true }
-    ]
-  },
-  {
-    id: '2027-01-03-pm',
-    shortDay: '03p',
-    shortDow: 'PM',
     phase: 'after',
-    label: 'Sun, 3 Jan (Afternoon)',
-    tag: 'Parked Follow-Up · Bonus',
-    liveInfo: 'Use as catch-up buffer if needed',
+    label: 'Sun, 3 Jan (Morning)',
+    tag: 'Parked Follow-Up · No Live PW',
+    liveInfo: 'Catch-up buffer or finish Units & Measurement',
     milestone: 'Units & Measurement DONE (3/3)',
     tasks: [
       { id: 'unit-1', code: 'U1', cat: 'parked', backlogKey: 'units', title: 'Units & Measurement — Lec 1 (Pending)', detail: 'Errors / significant figures / instruments', fixedMins: 75 },
@@ -237,17 +227,17 @@ const WC_DAYS = [
     ]
   },
   {
-    id: '2027-01-04',
-    shortDay: '04',
-    shortDow: 'Mon',
+    id: '2027-01-03-pm',
+    shortDay: '03p',
+    shortDow: 'PM',
     phase: 'after',
-    label: 'Mon, 4 Jan',
+    label: 'Sun, 3 Jan (Afternoon)',
     tag: 'Parked Follow-Up · 40/84 Done!',
-    liveInfo: 'PW Live 4:00–8:30 PM',
+    liveInfo: 'End of holiday — 4 complete chapters wiped!',
     milestone: 'Mech. Properties of Solids DONE (2/2)',
     tasks: [
       { id: 'mech-1', code: 'M1', cat: 'parked', backlogKey: 'mech', title: 'Mech. Properties of Solids — Lec 1', detail: 'Quick elasticity & stress-strain win', fixedMins: 75 },
-      { id: 'mech-2', code: 'M2', cat: 'parked', backlogKey: 'mech', title: 'Mech. Properties of Solids — Lec 2 (Final!)', detail: '4 complete backlog chapters wiped!', fixedMins: 75 }
+      { id: 'mech-2', code: 'M2', cat: 'parked', backlogKey: 'mech', title: 'Mech. Properties of Solids — Lec 2 (Final!)', detail: '4 complete backlog chapters wiped inside holiday!', fixedMins: 75 }
     ]
   }
 ];
@@ -298,7 +288,7 @@ function wcTaskMins(task, bondMins) {
 function wcApplySyncOnCheck(task) {
   if (!task || !task.backlogKey) return false;
   const wc = ensureWinterState();
-  if (wc.syncedBacklogIds[task.id]) return false; // already synced
+  if (wc.syncedBacklogIds[task.id]) return false;
 
   const cfg = WC_BACKLOG_MAP[task.backlogKey];
   if (!cfg) return false;
@@ -383,7 +373,6 @@ function wcApplySyncOnUncheck(task) {
   return restored;
 }
 
-// Called from Backlog Manager / Home Today's Tasks when user marks 1 lecture done externally
 function wcOnExternalBacklogDone(entry) {
   if (!entry || entry.source === 'winter-checklist') return null;
   const wc = ensureWinterState();
@@ -406,7 +395,6 @@ function wcOnExternalBacklogDone(entry) {
   return nextTask.id;
 }
 
-// Called when user clicks Undo on a backlog completion log entry
 function wcOnExternalBacklogUndo(entry) {
   if (!entry || !entry.wcTaskId) return;
   const wc = ensureWinterState();
@@ -415,7 +403,6 @@ function wcOnExternalBacklogUndo(entry) {
   delete wc.syncedBacklogMeta[entry.wcTaskId];
 }
 
-// Safely reconciles any lectures ticked before auto-sync was enabled
 function wcReconcileUnlinkedChecks() {
   const wc = ensureWinterState();
   let fixed = 0;
@@ -829,7 +816,7 @@ function renderWinterChecklist() {
         </div>
         <div class="wc-hero-copy">
           <div class="wc-hero-kicker">
-            <span class="wc-eyebrow">WINTER MISSION · DEC 24 – JAN 4</span>
+            <span class="wc-eyebrow">WINTER MISSION · DEC 24 – JAN 3</span>
             <button type="button" class="wc-autosync-pill ${st.unsyncedChecked ? 'needs-sync' : ''}" onclick="wcReconcileUnlinkedChecks()" title="Every tick auto-updates Backlog Manager & Home donut. Click to reconcile any earlier checks.">
               <i class="wc-pulse-dot"></i>
               ${st.unsyncedChecked ? `Sync ${st.unsyncedChecked} pending` : 'Auto-Sync ON'}
@@ -837,8 +824,7 @@ function renderWinterChecklist() {
           </div>
           <h2>❄️ Winter Backlog Checklist</h2>
           <p class="small">
-            <b>Rotation (Lec 4–16 · 13 left)</b> + <b>Chemical Bonding (22)</b> · Zero live-class backlog.
-            Ticks auto-update <b>Backlog Manager</b> &amp; <b>Home Progress</b>.
+            <b>Dec 25 Holiday = 4 lec!</b> Rotation finishes <b>Dec 30</b>, Bonding finishes <b>Jan 2</b>, and Units + Mech. Solids clear on <b>Sun Jan 3</b>.
           </p>
         </div>
       </div>
@@ -868,7 +854,7 @@ function renderWinterChecklist() {
         </div>
         <div class="wc-stat-label">Rotation (Lec 4–16)</div>
         <div class="wc-bar rot"><i style="width:${Math.round((st.rotDone / st.rotTotal) * 100)}%"></i></div>
-        <div class="wc-stat-foot mono">${st.rotRemMins === 0 ? 'All 1–16 done ✓' : `${wcFmtMins(st.rotRemMins)} · 1–3 done`}</div>
+        <div class="wc-stat-foot mono">${st.rotRemMins === 0 ? 'All 1–16 done ✓' : `${wcFmtMins(st.rotRemMins)} · by Dec 30`}</div>
       </div>
 
       <div class="wc-stat-card bond">
@@ -880,7 +866,7 @@ function renderWinterChecklist() {
         </div>
         <div class="wc-stat-label">Chem. Bonding</div>
         <div class="wc-bar bond"><i style="width:${Math.round((st.bondDone / st.bondTotal) * 100)}%"></i></div>
-        <div class="wc-stat-foot mono">${st.bondRemMins === 0 ? 'All 22 done ✓' : `${wcFmtMins(st.bondRemMins)} · ${bLabel}/lec`}</div>
+        <div class="wc-stat-foot mono">${st.bondRemMins === 0 ? 'All 22 done ✓' : `${wcFmtMins(st.bondRemMins)} · by Jan 2`}</div>
       </div>
 
       <div class="wc-stat-card live">
@@ -902,7 +888,7 @@ function renderWinterChecklist() {
           </span>
           <b class="mono">${st.parkDone}/${st.parkTotal}</b>
         </div>
-        <div class="wc-stat-label">Parked (After Jan 3)</div>
+        <div class="wc-stat-label">Parked (Sun Jan 3)</div>
         <div class="wc-bar park"><i style="width:${Math.round((st.parkDone / Math.max(1, st.parkTotal)) * 100)}%"></i></div>
         <div class="wc-stat-foot">Units (3) + Solids (2)</div>
       </div>
@@ -936,8 +922,8 @@ function renderWinterChecklist() {
       <div class="wc-phase-pills">
         <button type="button" class="${wcPhaseFilter === 'all' ? 'active' : ''}" onclick="wcSetPhase('all')">All Days</button>
         <button type="button" class="${wcPhaseFilter === 'warmup' ? 'active' : ''}" onclick="wcSetPhase('warmup')">Warm-Up</button>
-        <button type="button" class="${wcPhaseFilter === 'holiday' ? 'active' : ''}" onclick="wcSetPhase('holiday')">Holiday (27–3)</button>
-        <button type="button" class="${wcPhaseFilter === 'after' ? 'active' : ''}" onclick="wcSetPhase('after')">After (3–4)</button>
+        <button type="button" class="${wcPhaseFilter === 'holiday' ? 'active' : ''}" onclick="wcSetPhase('holiday')">Holiday (27–2)</button>
+        <button type="button" class="${wcPhaseFilter === 'after' ? 'active' : ''}" onclick="wcSetPhase('after')">Sun Jan 3</button>
       </div>
       <div class="row" style="gap:8px;flex-wrap:nowrap">
         <select class="wc-cat-select" onchange="wcSetCat(this.value)" aria-label="Filter tasks">
