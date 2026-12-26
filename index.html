@@ -36,7 +36,7 @@
       </div>
     </div>
     <div class="top-utils">
-      <button type="button" class="tag" id="cloudSyncPill" title="Firebase Realtime Database Sync — click to inspect" onclick="showTab('settings');setTimeout(()=>document.getElementById('fbDbUrl')?.focus(),80)" style="cursor:pointer;border:1px solid color-mix(in srgb,var(--primary2) 32%,var(--line))">🔥 RTDB: Connecting</button>
+      <button type="button" class="tag" id="cloudSyncPill" title="Firebase Realtime Database Sync — click to inspect" onclick="showTab('settings');setTimeout(()=>{const f=document.getElementById('fbDbUrl');const d=f?.closest('details');if(d)d.open=true;f?.focus()},100)" style="cursor:pointer;border:1px solid color-mix(in srgb,var(--primary2) 32%,var(--line))">🔥 RTDB: Connecting</button>
     </div>
   </header>
 
@@ -724,18 +724,23 @@
         <div class="class-practice-grid">
           <div class="class-practice-row">
             <label><input type="checkbox" id="cDppOn" onchange="toggleClassPracticeFields('DPP')"><b>DPP</b></label>
-            <div class="field"><label>Questions</label><input id="cDppAttempt" type="number" min="0" value="0" disabled></div>
-            <div class="field"><label>Correct</label><input id="cDppCorrect" type="number" min="0" value="0" disabled></div>
+            <div class="field"><label>Questions</label><input id="cDppAttempt" type="number" inputmode="numeric" min="0" value="0" disabled></div>
+            <div class="field"><label>Correct</label><input id="cDppCorrect" type="number" inputmode="numeric" min="0" value="0" disabled></div>
           </div>
           <div class="class-practice-row">
             <label><input type="checkbox" id="cKnqOn" onchange="toggleClassPracticeFields('KNQ')"><b>KNQ</b></label>
-            <div class="field"><label>Questions</label><input id="cKnqAttempt" type="number" min="0" value="0" disabled></div>
-            <div class="field"><label>Correct</label><input id="cKnqCorrect" type="number" min="0" value="0" disabled></div>
+            <div class="field"><label>Questions</label><input id="cKnqAttempt" type="number" inputmode="numeric" min="0" value="0" disabled></div>
+            <div class="field"><label>Correct</label><input id="cKnqCorrect" type="number" inputmode="numeric" min="0" value="0" disabled></div>
           </div>
           <div class="class-practice-row">
             <label><input type="checkbox" id="cKppOn" onchange="toggleClassPracticeFields('KPP')"><b>KPP</b></label>
-            <div class="field"><label>Questions</label><input id="cKppAttempt" type="number" min="0" value="0" disabled></div>
-            <div class="field"><label>Correct</label><input id="cKppCorrect" type="number" min="0" value="0" disabled></div>
+            <div class="field"><label>Questions</label><input id="cKppAttempt" type="number" inputmode="numeric" min="0" value="0" disabled></div>
+            <div class="field"><label>Correct</label><input id="cKppCorrect" type="number" inputmode="numeric" min="0" value="0" disabled></div>
+          </div>
+          <div class="class-practice-row">
+            <label><input type="checkbox" id="cClassQOn" onchange="toggleClassPracticeFields('Class Question')"><b>Class Question</b></label>
+            <div class="field"><label>Questions</label><input id="cClassQAttempt" type="number" inputmode="numeric" min="0" value="0" disabled></div>
+            <div class="field"><label>Correct</label><input id="cClassQCorrect" type="number" inputmode="numeric" min="0" value="0" disabled></div>
           </div>
         </div>
       </div>
@@ -745,12 +750,21 @@
     </div>
 
     <div class="panel" style="margin-top:14px">
+      <div class="between" style="margin-bottom:6px">
+        <h2 style="margin:0">Class History</h2>
+        <span class="tag purple" id="classHistoryCount">Manual Classes</span>
+      </div>
+      <div class="task-tabs" id="classSourceTabs" style="margin:6px 0 8px">
+        <button type="button" class="task-tab active" data-csrc="manual" onclick="setClassSourceFilter('manual')">Manual Classes</button>
+        <button type="button" class="task-tab" data-csrc="imported" onclick="setClassSourceFilter('imported')">Old / Imported Classes</button>
+        <button type="button" class="task-tab" data-csrc="" onclick="setClassSourceFilter('')">All Classes</button>
+      </div>
       <div class="toolbar">
         <input id="classSearch" placeholder="Search chapter, topic, lecture..." oninput="renderClasses()">
-        <select id="classSourceFilter" onchange="renderClasses()">
+        <select id="classSourceFilter" onchange="renderClasses()" style="display:none" aria-label="Class Source Filter">
+          <option value="manual" selected>Manual · Current Chapter</option>
+          <option value="imported">Old / Imported · 1-Slot</option>
           <option value="">All Sources (Imported + Manual)</option>
-          <option value="imported">Imported · 1-Slot</option>
-          <option value="manual">Manual · Current Chapter</option>
         </select>
         <select id="classSubject" onchange="renderClasses()">
           <option value="">All Subjects</option>
@@ -763,6 +777,12 @@
           <option value="">All Status</option>
           <option value="completed">Completed</option>
           <option value="pending">Pending</option>
+        </select>
+        <select id="classSortOrder" onchange="renderClasses()" aria-label="Sort class history">
+          <option value="newest" selected>↓ Newest First (Descending)</option>
+          <option value="oldest">↑ Oldest First (Ascending)</option>
+          <option value="lecture-desc">↓ Lecture No. (High → Low)</option>
+          <option value="lecture-asc">↑ Lecture No. (Low → High)</option>
         </select>
       </div>
       <div id="classTable"></div>
@@ -901,10 +921,10 @@
       <div class="row">
         <div class="field"><label>Subject</label><select id="pSub"><option>Botany</option><option>Zoology</option><option>Chemistry</option><option>Physics</option></select></div>
         <div class="field"><label>Chapter</label><input id="pChap" placeholder="Chapter name"></div>
-        <div class="field"><label>Source</label><select id="pSource"><option>DPP</option><option>KNQ</option><option>KPP</option><option>NCERT</option><option>PYQ</option><option>Module</option><option>Test</option></select></div>
+        <div class="field"><label>Source</label><select id="pSource"><option>DPP</option><option>KNQ</option><option>KPP</option><option>Class Question</option><option>NCERT</option><option>PYQ</option><option>Module</option><option>Test</option></select></div>
         <div class="field"><label>Date</label><input id="pDate" type="date"></div>
-        <div class="field"><label>Attempted</label><input id="pAttempt" type="number" min="0" value="0"></div>
-        <div class="field"><label>Correct</label><input id="pCorrect" type="number" min="0" value="0"></div>
+        <div class="field"><label>Attempted</label><input id="pAttempt" type="number" inputmode="numeric" min="0" value="0"></div>
+        <div class="field"><label>Correct</label><input id="pCorrect" type="number" inputmode="numeric" min="0" value="0"></div>
       </div>
       <div class="row" style="margin-top:10px">
         <div class="field"><label>Practice Notes</label><input id="pNotes" placeholder="Optional practice observations..."></div>
@@ -1115,7 +1135,7 @@
         <h2>Daily Study Hours &amp; 28-Day Streak Heatmap</h2>
         <div class="row">
           <div class="field"><label>Date</label><input id="manualStudyDate" type="date" onchange="syncManualStudyCurrentBadge()"></div>
-          <div class="field"><label>Hours Studied</label><input id="manualStudyHours" type="number" min="0" step="0.1" placeholder="e.g. 6.5"></div>
+          <div class="field"><label>Hours Studied</label><input id="manualStudyHours" type="number" inputmode="decimal" enterkeyhint="done" min="0" step="0.1" placeholder="e.g. 6.5"></div>
         </div>
         <div class="row" style="margin-top:8px">
           <button type="button" class="primary sm" onclick="saveManualStudy()">＋ Add Hours</button>
@@ -1136,57 +1156,61 @@
       </div>
     </div>
 
-    <div class="panel" id="backupPanel" style="margin-top:14px">
-      <div class="between">
-        <h2>Data Backup, Restore &amp; CSV Import</h2>
-        <span class="tag">JSON &amp; CSV Backup</span>
+    <div class="panel settings-compact-panel" id="backupPanel" style="margin-top:10px">
+      <div class="between" style="margin-bottom:8px">
+        <h3 style="margin:0">☁️ Backup &amp; Restore</h3>
+        <span class="tag" style="font-size:10px">JSON · CSV</span>
       </div>
-
-      <div class="row" style="margin-top:10px">
-        <button class="primary" onclick="exportJSON()">⬇ Download Full Backup (.json)</button>
-        <button onclick="copyJSONBackup()">📋 Copy Backup JSON</button>
-        <button onclick="exportCSV()">⬇ Export Lectures (.csv)</button>
-        <button onclick="document.getElementById('jsonRestoreInput').click()">⬆ Restore from .json File</button>
+      <div class="row" style="gap:6px">
+        <button class="primary sm" onclick="exportJSON()">⬇ Backup (.json)</button>
+        <button class="sm" onclick="copyJSONBackup()">📋 Copy JSON</button>
+        <button class="sm" onclick="exportCSV()">⬇ Export (.csv)</button>
+        <button class="sm" onclick="document.getElementById('jsonRestoreInput').click()">⬆ Restore (.json)</button>
         <input id="jsonRestoreInput" type="file" accept=".json,application/json" style="display:none" onchange="restoreJSON(event)">
       </div>
-      <div id="backupStatusMsg" class="small" style="margin-top:6px;color:var(--primary)"></div>
+      <div id="backupStatusMsg" class="small" style="margin-top:4px;color:var(--primary)"></div>
 
-      <details style="margin-top:12px;border:1px solid var(--line);border-radius:11px;padding:10px;background:var(--surface2)">
-        <summary style="cursor:pointer;font-weight:700;font-size:13px">🔧 Direct Paste / View Raw JSON Backup</summary>
-        <textarea id="rawJsonArea" placeholder="Paste a saved JSON backup here and click 'Restore from Pasted JSON'..." style="margin-top:8px;min-height:90px;font-family:monospace;font-size:12px"></textarea>
-        <div class="row" style="margin-top:8px">
-          <button class="sm primary" onclick="restoreFromPastedJSON()">⬆ Restore from Pasted JSON</button>
-          <button class="sm" onclick="populateRawJsonArea()">👁 Load Current Data into Box</button>
+      <details class="settings-fold">
+        <summary>Advanced: Raw JSON &amp; CSV Import</summary>
+        <div style="margin-top:8px">
+          <div class="small" style="font-weight:750;margin-bottom:4px">Paste / View Raw JSON</div>
+          <textarea id="rawJsonArea" placeholder="Paste saved JSON backup here..." style="min-height:72px;font-family:monospace;font-size:11.5px"></textarea>
+          <div class="row" style="margin-top:6px;gap:6px">
+            <button class="sm primary" onclick="restoreFromPastedJSON()">⬆ Restore Pasted JSON</button>
+            <button class="sm" onclick="populateRawJsonArea()">👁 Load Current JSON</button>
+          </div>
+          <hr style="border-color:var(--line);margin:10px 0">
+          <div class="small" style="font-weight:750;margin-bottom:4px">Bulk Import Lectures CSV</div>
+          <div class="row" style="margin-bottom:6px;gap:6px">
+            <select id="csvDefaultSource" style="max-width:230px;height:32px;font-size:11.5px">
+              <option value="manual">Non-PW rows as Manual</option>
+              <option value="imported">All rows as Imported</option>
+            </select>
+            <button class="sm" onclick="document.getElementById('csvFile').click()">Choose CSV</button>
+            <input id="csvFile" type="file" accept=".csv,text/csv" style="display:none" onchange="loadCSVFile(event)">
+            <label class="tab sm" style="cursor:pointer">⬆ Screen-Time CSV <input type="file" accept=".csv,text/csv" style="display:none" onchange="importScreenTimeCsv(event)"></label>
+          </div>
+          <textarea id="csvText" placeholder="subject,chapter,lecture,date,status,duration,notes" style="min-height:60px;font-size:12px"></textarea>
+          <div class="row" style="margin-top:6px;gap:6px">
+            <button class="sm primary" onclick="importCSV()">Import CSV</button>
+            <span class="small" id="importMsg"></span>
+          </div>
         </div>
       </details>
-
-      <hr style="border-color:var(--line);margin:16px 0">
-      <h3>Bulk Import Lectures via CSV</h3>
-      <div class="row" style="margin-bottom:8px">
-        <select id="csvDefaultSource" style="max-width:280px">
-          <option value="manual">Classify non-PW rows as Manual (Current Chapter)</option>
-          <option value="imported">Classify all rows as Imported (1-Slot)</option>
-        </select>
-        <button onclick="document.getElementById('csvFile').click()">Choose CSV File</button>
-        <input id="csvFile" type="file" accept=".csv,text/csv" style="display:none" onchange="loadCSVFile(event)">
-        <label class="tab sm" style="cursor:pointer">⬆ Import Screen-Time CSV (date,hours) <input type="file" accept=".csv,text/csv" style="display:none" onchange="importScreenTimeCsv(event)"></label>
-      </div>
-      <textarea id="csvText" placeholder="subject,chapter,lecture,date,status,duration,notes"></textarea>
-      <div class="row" style="margin-top:8px">
-        <button class="primary" onclick="importCSV()">Import Lectures CSV</button>
-        <span class="small" id="importMsg"></span>
-      </div>
     </div>
   </section>
 
-  <!-- 12. SETTINGS TAB -->
+  <!-- 12. SETTINGS TAB (COMPACT) -->
   <section id="settings" class="content">
-    <div class="panel">
-      <h2>Settings &amp; Preferences</h2>
-      <div class="settings-grid" style="margin-top:12px">
-        <div class="settings-card">
-          <h3 style="margin-top:0">🎨 Change Theme</h3>
-          <p class="small">Changes the complete app background, cards, navigation, borders and accents.</p>
+    <div class="panel settings-compact-panel">
+      <div class="between" style="margin-bottom:10px">
+        <h2 style="margin:0">Settings</h2>
+        <span class="tag" id="settingsCloudBadge">Connecting...</span>
+      </div>
+
+      <div class="settings-grid settings-grid-compact">
+        <div class="settings-card compact">
+          <label class="settings-lbl" for="settingsThemeChoice">🎨 Theme</label>
           <select id="settingsThemeChoice" onchange="setTheme(this.value)" style="width:100%">
             <option value="space">🌌 Nebula Space</option>
             <option value="dark">🌙 Deep Dark</option>
@@ -1198,9 +1222,9 @@
             <option value="ink">🖤 Deep Focus Ink</option>
           </select>
         </div>
-        <div class="settings-card">
-          <h3 style="margin-top:0">🔤 Typography &amp; Font Style</h3>
-          <p class="small">Choose your UI font family with crisp tabular numbers across timers &amp; scores.</p>
+
+        <div class="settings-card compact">
+          <label class="settings-lbl" for="settingsFontChoice">🔤 Font Style</label>
           <select id="settingsFontChoice" onchange="setFontStyle(this.value)" style="width:100%">
             <option value="inter">Inter Modern (Default)</option>
             <option value="jakarta">Plus Jakarta Sans</option>
@@ -1209,59 +1233,54 @@
             <option value="large">Readable Large (15.5px)</option>
           </select>
         </div>
-        <div class="settings-card">
-          <h3 style="margin-top:0">⏱ Daily Study Goal</h3>
-          <p class="small">Set your target study hours per day.</p>
-          <div class="row">
-            <input id="dailyGoalInput" type="number" min="1" max="18" step="0.5" value="8" style="flex:1">
-            <button class="primary" onclick="saveDailyGoal()">Save Goal</button>
+
+        <div class="settings-card compact" style="grid-column:1/-1">
+          <div class="between" style="gap:8px;flex-wrap:wrap">
+            <label class="settings-lbl" for="dailyGoalInput" style="margin:0">⏱ Daily Study Goal (hours)</label>
+            <div class="row" style="gap:6px;flex-wrap:nowrap">
+              <input id="dailyGoalInput" type="number" inputmode="decimal" min="1" max="18" step="0.5" value="8" style="width:84px;height:34px">
+              <button class="primary sm" onclick="saveDailyGoal()">Save</button>
+            </div>
           </div>
-          <div id="dailyGoalStatus" class="small" style="margin-top:6px"></div>
+          <div id="dailyGoalStatus" class="small" style="margin-top:4px"></div>
         </div>
-        <div class="settings-card">
-          <h3 style="margin-top:0">☁️ Backup &amp; Restore</h3>
-          <p class="small">Full JSON backup, restore, CSV export and import.</p>
-          <button class="primary" onclick="openBackupSettings()">Open Backup &amp; Restore</button>
-        </div>
-        <div class="settings-card">
-          <h3 style="margin-top:0">🧰 Study Tools</h3>
-          <p class="small">Stopwatch, Pomodoro, ambient focus audio and study-hour analytics.</p>
-          <button onclick="openTimer()">Open Timer &amp; Tools</button>
-        </div>
-        <div class="settings-card" style="grid-column:1/-1">
-          <div class="between" style="margin-bottom:6px">
-            <h3 style="margin:0">🔥 Firebase Realtime Database Sync</h3>
-            <span class="tag" id="settingsCloudBadge">Connecting...</span>
-          </div>
-          <p class="small">Non-blocking real-time cloud sync using REST + SSE on your Firebase RTDB project.</p>
-          <div class="row" style="margin-bottom:8px">
-            <label class="row" style="cursor:pointer">
+
+        <div class="settings-card compact" style="grid-column:1/-1">
+          <div class="between" style="gap:8px;flex-wrap:wrap">
+            <label class="row" style="cursor:pointer;gap:6px">
               <input class="check" type="checkbox" id="fbSyncEnabled" checked>
-              <span class="small"><b>Enable Live Firebase Sync</b></span>
+              <b style="font-size:13px">🔥 Firebase Cloud Sync</b>
             </label>
+            <div class="row" style="gap:6px">
+              <button class="sm" onclick="manualCloudPush()" title="Push local data to cloud">⬆ Push</button>
+              <button class="sm" onclick="manualCloudPull()" title="Pull latest data from cloud">⬇ Pull</button>
+            </div>
           </div>
-          <div class="row" style="margin-bottom:8px">
-            <div class="field" style="flex:2"><label>Database URL</label><input id="fbDbUrl" value="https://neet-tracker-2028-default-rtdb.asia-southeast1.firebasedatabase.app"></div>
-            <div class="field"><label>Sync Node</label><input id="fbSyncNode" value="neet_os_state"></div>
-          </div>
-          <div class="row">
-            <button class="primary sm" onclick="saveFirebaseConfigFromUI()">Save &amp; Reconnect</button>
-            <button class="sm" onclick="manualCloudPush()">⬆ Push Local to Cloud</button>
-            <button class="sm" onclick="manualCloudPull()">⬇ Pull from Cloud</button>
-          </div>
-          <div class="small" id="settingsCloudLastSync" style="margin-top:8px">Initializing Firebase Realtime Database connection...</div>
+          <div class="small" id="settingsCloudLastSync" style="margin-top:4px">Connecting...</div>
+          <details class="settings-fold">
+            <summary>Edit Firebase URL / Node</summary>
+            <div class="row" style="margin-top:8px;gap:6px">
+              <div class="field" style="flex:2"><label>Database URL</label><input id="fbDbUrl" value="https://neet-tracker-2028-default-rtdb.asia-southeast1.firebasedatabase.app"></div>
+              <div class="field"><label>Sync Node</label><input id="fbSyncNode" value="neet_os_state"></div>
+            </div>
+            <div class="row" style="margin-top:6px;justify-content:flex-end">
+              <button class="primary sm" onclick="saveFirebaseConfigFromUI()">Save &amp; Reconnect</button>
+            </div>
+          </details>
         </div>
-        <div class="settings-card" style="grid-column:1/-1">
-          <h3 style="margin-top:0">🧹 Workspace Mode &amp; Reset</h3>
-          <p class="small">Start with an empty tracker for your own NEET schedule, or reload the clean sample dataset.</p>
-          <div class="row">
-            <button class="danger" onclick="confirmBlankReset()">Start Fresh (Blank Slate)</button>
-            <button onclick="confirmSampleReset()">↺ Load Clean Sample Data</button>
-            <a class="sm" href="./tests/test-runner.html" target="_blank" style="display:inline-flex;align-items:center;gap:5px;padding:7px 11px;border-radius:10px;border:1px solid var(--line);background:var(--surface2);color:var(--primary2);font-weight:750;font-size:12px;text-decoration:none">🧪 Automated Test Suite ↗</a>
+      </div>
+
+      <div id="settingsBackupSlot"></div>
+
+      <div class="settings-card compact" style="margin-top:10px">
+        <div class="between" style="gap:8px;flex-wrap:wrap">
+          <b style="font-size:13px">🧹 Data Reset</b>
+          <div class="row" style="gap:6px">
+            <button class="sm" onclick="confirmSampleReset()">↺ Sample Data</button>
+            <button class="danger sm" onclick="confirmBlankReset()">Start Fresh</button>
           </div>
         </div>
       </div>
-      <div id="settingsBackupSlot" style="margin-top:14px"></div>
     </div>
   </section>
 </div>

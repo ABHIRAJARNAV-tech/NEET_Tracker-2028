@@ -234,6 +234,7 @@ function loadDB(injectedObj) {
   if (!x.classCalEnd) x.classCalEnd = DEFAULT_CLASS_CAL_END;
   if (!x.oneSlotWeeklyPlan) x.oneSlotWeeklyPlan = buildDefaultOneSlotWeeklyPlan();
   if (!x.pwClassWeeklyPlan) x.pwClassWeeklyPlan = buildDefaultPwClassWeeklyPlan();
+  if (!x.pwClassOverrides || typeof x.pwClassOverrides !== 'object') x.pwClassOverrides = {};
   if (!x.studyLogs || typeof x.studyLogs !== 'object') x.studyLogs = {};
   if (!x.winterChecklist || typeof x.winterChecklist !== 'object') {
     x.winterChecklist = { checked: {}, notes: {}, bondMins: 90, syncedBacklogIds: {}, syncedBacklogMeta: {} };
@@ -279,6 +280,7 @@ function buildBlankState() {
     classCalEnd: DEFAULT_CLASS_CAL_END,
     oneSlotWeeklyPlan: buildDefaultOneSlotWeeklyPlan(),
     pwClassWeeklyPlan: buildDefaultPwClassWeeklyPlan(),
+    pwClassOverrides: {},
     studyLogs: {},
     winterChecklist: { checked: {}, notes: {}, bondMins: 90, syncedBacklogIds: {}, syncedBacklogMeta: {} }
   };

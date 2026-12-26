@@ -224,18 +224,93 @@ function addPractice() {
   showToast(`✓ Logged ${attempted} MCQs (${Math.round((correct / attempted) * 100)}% accuracy)`);
 }
 
+function deletePractice(id) {
+  openModal(`
+    <h2>🗑 Delete Practice Record?</h2>
+    <p class="small">Are you sure you want to remove this practice log entry?</p>
+    <div class="row" style="margin-top:16px;justify-content:flex-end">
+      <button onclick="closeEditModal()">Cancel</button>
+      <button class="danger" onclick="confirmDeletePractice('${esc(id)}')">Delete</button>
+    </div>
+  `);
+}
+
+function confirmDeletePractice(id) {
+  db.practice = (db.practice || []).filter(p => p.id !== id);
+  closeEditModal();
+  saveDB();
+  showToast('Practice entry deleted');
+}
+
+function openEditPracticeModal(id) {
+  const p = (db.practice || []).find(x => x.id === id);
+  if (!p) return;
+  const sources = ['DPP', 'KNQ', 'KPP', 'Class Question', 'NCERT', 'PYQ', 'Module', 'Test'];
+  const srcList = sources.includes(p.source) ? sources : [p.source, ...sources];
+  openModal(`
+    <h2>✎ Edit Practice Log</h2>
+    <div class="row">
+      <div class="field"><label>Subject</label>
+        <select id="emPrSub">${SUBS.map(s => `<option ${p.subject === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
+      </div>
+      <div class="field"><label>Source</label>
+        <select id="emPrSource">${srcList.map(src => `<option value="${esc(src)}" ${p.source === src ? 'selected' : ''}>${esc(src)}</option>`).join('')}</select>
+      </div>
+      <div class="field"><label>Date</label><input type="date" id="emPrDate" value="${esc(p.date || today())}"></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <div class="field" style="flex:2"><label>Chapter</label><input id="emPrChap" value="${esc(p.chapter || '')}" placeholder="Chapter name"></div>
+      <div class="field"><label>Attempted</label><input id="emPrAttempt" type="number" min="0" inputmode="numeric" value="${Number(p.attempted) || 0}"></div>
+      <div class="field"><label>Correct</label><input id="emPrCorrect" type="number" min="0" inputmode="numeric" value="${Number(p.correct) || 0}"></div>
+    </div>
+    <div class="field" style="margin-top:10px"><label>Practice Notes</label><input id="emPrNotes" value="${esc(p.notes || '')}" placeholder="Optional practice observations..."></div>
+    <div class="row" style="margin-top:16px;justify-content:flex-end">
+      <button onclick="closeEditModal()">Cancel</button>
+      <button class="primary" onclick="saveEditedPractice('${esc(p.id)}')">Save Changes</button>
+    </div>
+  `);
+}
+
+function saveEditedPractice(id) {
+  const p = (db.practice || []).find(x => x.id === id);
+  if (!p) return;
+  const attempted = Math.max(0, Number(document.getElementById('emPrAttempt')?.value) || 0);
+  const correct = Math.max(0, Number(document.getElementById('emPrCorrect')?.value) || 0);
+  if (attempted <= 0) return showToast('Enter attempted question count.', true);
+  if (correct > attempted) return showToast('Correct answers cannot exceed attempted.', true);
+  p.subject = document.getElementById('emPrSub')?.value || p.subject;
+  p.source = document.getElementById('emPrSource')?.value || p.source;
+  p.date = document.getElementById('emPrDate')?.value || p.date;
+  p.chapter = document.getElementById('emPrChap')?.value.trim() || 'General Practice';
+  p.attempted = attempted;
+  p.correct = correct;
+  p.notes = document.getElementById('emPrNotes')?.value.trim() || '';
+  closeEditModal();
+  saveDB();
+  showToast(`✓ Practice updated (${attempted} MCQs · ${Math.round((correct / attempted) * 100)}%)`);
+}
+
 function renderPractice() {
+  (db.practice || []).forEach((p, idx) => {
+    if (!p.id) p.id = `p-legacy-${idx}-${Date.now()}`;
+  });
   document.getElementById('practiceTable').innerHTML = db.practice.length ? `<div class="tablewrap"><table>
-    <thead><tr><th>Date</th><th>Subject / Chapter</th><th>Source</th><th>Attempted</th><th>Correct</th><th>Accuracy</th><th>Notes</th></tr></thead>
+    <thead><tr><th>Date</th><th>Subject / Chapter</th><th>Source</th><th>Attempted</th><th>Correct</th><th>Accuracy</th><th>Notes</th><th>Actions</th></tr></thead>
     <tbody>${db.practice.slice().reverse().map(p => `
       <tr>
-        <td>${p.date}</td>
+        <td style="white-space:nowrap">${esc(p.date)}</td>
         <td><b>${esc(p.chapter)}</b><div class="small">${esc(p.subject)}</div></td>
         <td><span class="tag">${esc(p.source)}</span></td>
         <td>${p.attempted}</td>
         <td>${p.correct}</td>
         <td><b>${p.attempted ? Math.round((p.correct / p.attempted) * 100) : 0}%</b></td>
         <td>${esc(p.notes)}</td>
+        <td>
+          <div class="row" style="flex-wrap:nowrap;gap:5px">
+            <button type="button" class="sm" onclick="openEditPracticeModal('${esc(p.id)}')">✎ Edit</button>
+            <button type="button" class="sm danger" onclick="deletePractice('${esc(p.id)}')" title="Delete practice entry">✕</button>
+          </div>
+        </td>
       </tr>
     `).join('')}</tbody></table></div>` : '<div class="empty">No practice sessions logged yet.</div>';
 }

@@ -266,6 +266,67 @@ function deleteAiTimeBlock(id) {
   showToast('Removed scheduled AI time-block');
 }
 
+function openEditDateClassesModal(ds) {
+  const targetDate = ds || today();
+  const hasOverride = !!(db.pwClassOverrides && Array.isArray(db.pwClassOverrides[targetDate]));
+  const dow = dateObj(targetDate).getDay();
+  const weeklyPlan = (db.pwClassWeeklyPlan || buildDefaultPwClassWeeklyPlan())[dow] || ['None', 'None'];
+  const currentSlots = hasOverride ? db.pwClassOverrides[targetDate] : weeklyPlan;
+  const s1 = currentSlots[0] || 'None';
+  const s2 = currentSlots[1] || 'None';
+  const s3 = currentSlots[2] || 'None';
+  const opts = ['None', 'Botany', 'Zoology', 'Chemistry', 'Physics'];
+  const niceDate = dateObj(targetDate).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  const renderOpts = sel => opts.map(o => `<option value="${o}" ${o === sel ? 'selected' : ''}>${o === 'None' ? 'No Class' : o}</option>`).join('');
+
+  openModal(`
+    <h2>✎ Edit PW Classes — ${esc(niceDate)}</h2>
+    <p class="small">Changes apply only to <b>${esc(targetDate)}</b>${targetDate === today() ? ' (Today)' : ''} and update Home, Overview, Overdue tracking &amp; Calendar immediately.</p>
+    <div class="row" style="margin-top:12px">
+      <div class="field"><label>Slot 1 (4:00–5:45 PM)</label><select id="edcSlot1">${renderOpts(s1)}</select></div>
+      <div class="field"><label>Slot 2 (6:15 / 6:30 PM)</label><select id="edcSlot2">${renderOpts(s2)}</select></div>
+      <div class="field"><label>Extra Slot (Optional)</label><select id="edcSlot3">${renderOpts(s3)}</select></div>
+    </div>
+    <div class="row" style="margin-top:14px;justify-content:space-between;flex-wrap:wrap;gap:8px">
+      <div class="row" style="gap:6px">
+        <button type="button" class="sm danger" onclick="markDateClassHoliday('${esc(targetDate)}')">No Class / Holiday</button>
+        ${hasOverride ? `<button type="button" class="sm" onclick="resetDateClassesOverride('${esc(targetDate)}')">↺ Weekly Default</button>` : ''}
+      </div>
+      <div class="row" style="gap:6px">
+        <button type="button" onclick="closeEditModal()">Cancel</button>
+        <button type="button" class="primary" onclick="saveDateClassesOverride('${esc(targetDate)}')">Save Class</button>
+      </div>
+    </div>
+  `);
+}
+
+function saveDateClassesOverride(ds) {
+  if (!db.pwClassOverrides || typeof db.pwClassOverrides !== 'object') db.pwClassOverrides = {};
+  const s1 = document.getElementById('edcSlot1')?.value || 'None';
+  const s2 = document.getElementById('edcSlot2')?.value || 'None';
+  const s3 = document.getElementById('edcSlot3')?.value || 'None';
+  const raw = [s1, s2, s3].filter(x => x && x !== 'None');
+  db.pwClassOverrides[ds] = raw.length ? raw : ['None'];
+  closeEditModal();
+  saveDB();
+  showToast(raw.length ? `✓ Updated ${ds} classes: ${raw.join(' & ')}` : `✓ Marked ${ds} as No Class / Holiday`);
+}
+
+function markDateClassHoliday(ds) {
+  if (!db.pwClassOverrides || typeof db.pwClassOverrides !== 'object') db.pwClassOverrides = {};
+  db.pwClassOverrides[ds] = ['None'];
+  closeEditModal();
+  saveDB();
+  showToast(`✓ Marked ${ds} as Holiday (No PW Class)`);
+}
+
+function resetDateClassesOverride(ds) {
+  if (db.pwClassOverrides && ds in db.pwClassOverrides) delete db.pwClassOverrides[ds];
+  closeEditModal();
+  saveDB();
+  showToast(`↺ Reset ${ds} to weekly class schedule`);
+}
+
 // ── 13. CANVAS CHARTS ──
 function chartCanvas(id) {
   const c = document.getElementById(id);
@@ -628,8 +689,7 @@ function clearStudyDay() {
   renderStreakHeatmap();
   showToast(`↺ Cleared study hours for ${d}`);
 }
-function renderStudyHours() {
-  syncManualStudyCurrentBadge();
+function drawStudyHoursChart() {
   const arr = studyStore();
   const z = chartCanvas('studyHoursChart');
   if (z) {
@@ -653,25 +713,50 @@ function renderStudyHours() {
     const sumEl = document.getElementById('studyHoursSummary');
     if (sumEl) sumEl.textContent = 'Last 7 days total: ' + vals.reduce((a, b) => a + b, 0).toFixed(1) + ' hours';
   }
-  const listEl = document.getElementById('recentStudyLogsList');
-  if (listEl) {
-    const recent = [...arr].filter(r => r.hours > 0).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 7);
-    listEl.innerHTML = recent.length ? `<div style="border-top:1px solid var(--line);padding-top:8px">
-      <div class="small" style="font-weight:800;margin-bottom:4px">✎ Recent Study Logs (Edit or Clear)</div>
-      ${recent.map(r => `
-        <div class="day-task between" style="padding:5px 0">
-          <span><b>${esc(r.date)}</b> ${r.date === today() ? '<span class="tag blue" style="font-size:10px;padding:1px 6px">Today</span>' : ''}</span>
-          <div class="row" style="gap:6px">
-            <input type="number" min="0" max="24" step="0.1" value="${r.hours}" aria-label="Edit hours for ${esc(r.date)}"
-              style="width:74px;height:28px;padding:2px 6px;font-size:12px"
-              onchange="setStudyHoursForDate('${esc(r.date)}', this.value);renderStudyHours();renderStreakHeatmap();showToast('✓ Updated ${esc(r.date)} hours')">
-            <span class="small">h</span>
-            <button type="button" class="sm danger" onclick="setStudyHoursForDate('${esc(r.date)}',0);renderStudyHours();renderStreakHeatmap();showToast('↺ Cleared ${esc(r.date)}')" title="Clear day">✕</button>
-          </div>
-        </div>
-      `).join('')}
-    </div>` : '<div class="small" style="margin-top:6px">No study hours logged yet.</div>';
+}
+function commitRecentStudyHour(dateStr, rawVal, forceRender = true) {
+  const val = String(rawVal ?? '').trim();
+  const num = Number(val);
+  if (val === '' || !isFinite(num) || num < 0 || num > 24) {
+    showToast('Enter hours between 0 and 24.', true);
+    return;
   }
+  setStudyHoursForDate(dateStr, num);
+  drawStudyHoursChart();
+  syncManualStudyCurrentBadge();
+  renderStreakHeatmap();
+  if (forceRender) renderRecentStudyLogsList(true);
+  showToast(num > 0 ? `✓ Updated ${dateStr} to ${num}h` : `↺ Cleared ${dateStr}`);
+}
+function renderRecentStudyLogsList(force = false) {
+  const listEl = document.getElementById('recentStudyLogsList');
+  if (!listEl) return;
+  if (!force && document.activeElement && listEl.contains(document.activeElement)) return;
+  const arr = studyStore();
+  const recent = [...arr].filter(r => r.hours > 0).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 7);
+  listEl.innerHTML = recent.length ? `<div style="border-top:1px solid var(--line);padding-top:8px">
+    <div class="small" style="font-weight:800;margin-bottom:4px">✎ Recent Study Logs (Tap to Edit or Clear)</div>
+    ${recent.map(r => `
+      <div class="day-task between" style="padding:6px 0">
+        <span><b>${esc(r.date)}</b> ${r.date === today() ? '<span class="tag blue" style="font-size:10px;padding:1px 6px">Today</span>' : ''}</span>
+        <div class="row" style="gap:6px;flex-wrap:nowrap">
+          <input type="number" inputmode="decimal" enterkeyhint="done" min="0" max="24" step="0.1" value="${r.hours}" data-study-date="${esc(r.date)}"
+            aria-label="Edit hours for ${esc(r.date)}"
+            style="width:78px;height:34px;padding:4px 8px;font-size:14px;touch-action:manipulation;-webkit-user-select:text;user-select:text"
+            onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();commitRecentStudyHour('${esc(r.date)}',this.value,true)}"
+            onchange="commitRecentStudyHour('${esc(r.date)}',this.value,false)">
+          <span class="small">h</span>
+          <button type="button" class="sm" onclick="const inp=this.parentElement.querySelector('input');commitRecentStudyHour('${esc(r.date)}',inp?inp.value:'${r.hours}',true)" title="Save hours">✓</button>
+          <button type="button" class="sm danger" onclick="setStudyHoursForDate('${esc(r.date)}',0);renderStudyHours(true);renderStreakHeatmap();showToast('↺ Cleared ${esc(r.date)}')" title="Clear day">✕</button>
+        </div>
+      </div>
+    `).join('')}
+  </div>` : '<div class="small" style="margin-top:6px">No study hours logged yet.</div>';
+}
+function renderStudyHours(forceList = false) {
+  syncManualStudyCurrentBadge();
+  drawStudyHoursChart();
+  renderRecentStudyLogsList(forceList);
 }
 
 let pomoSec = 25 * 60, pomoMax = 25 * 60, pomoTick = null;

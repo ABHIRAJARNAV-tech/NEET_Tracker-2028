@@ -768,6 +768,7 @@ function flushFirebaseKeepalive() {
     currentChapters: db.currentChapters || {},
     currentChapterItems: db.currentChapterItems || [],
     dailyClassChecks: db.dailyClassChecks || {},
+    pwClassOverrides: db.pwClassOverrides || {},
     backlogCompletionLog: db.backlogCompletionLog || [],
     backlogs: db.backlogs || [],
     chapterTracker: db.chapterTracker || {},
@@ -1007,13 +1008,18 @@ function renderAll() {
   else if (activeTabId === 'aiIntel') renderAiIntelWidget();
 }
 
+let _lastResizeWidth = window.innerWidth;
 window.addEventListener('resize', () => {
+  const activeTag = document.activeElement?.tagName;
+  const isEditing = activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT';
+  if (isEditing && Math.abs(window.innerWidth - _lastResizeWidth) < 4) return;
+  _lastResizeWidth = window.innerWidth;
   clearTimeout(window._rz);
   window._rz = setTimeout(() => {
     renderOverviewCharts();
     renderAnalyticsCharts();
     drawMockScoreChart();
-    renderStudyHours();
+    if (typeof drawStudyHoursChart === 'function') drawStudyHoursChart();
   }, 150);
 });
 

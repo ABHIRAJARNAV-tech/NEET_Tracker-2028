@@ -1,5 +1,11 @@
 // ── 5. 1-SLOT SCHEDULE, CURRENT CHAPTER & DAILY TASK ENGINES ──
 function classesForDate(ds) {
+  const ov = db && db.pwClassOverrides && Array.isArray(db.pwClassOverrides[ds]) ? db.pwClassOverrides[ds] : null;
+  if (ov) {
+    return ov
+      .filter(s => s && s !== 'None')
+      .map(s => [s, SUB_SLOT_CLASS[s] || 'chem']);
+  }
   const endStr = getClassCalEnd();
   if (ds < CLASS_CAL_START || ds > endStr) return [];
   const dow = dateObj(ds).getDay();
@@ -382,15 +388,46 @@ function getUnifiedRevisions() {
   return [...oneSlot, ...cur].sort((a, b) => a.date.localeCompare(b.date));
 }
 
-function toggleDailyClassCheck(key, checked) {
+function openLogClassForSubject(subject, dateStr) {
+  showTab('classes');
+  const subEl = document.getElementById('cSub');
+  const srcEl = document.getElementById('cSourceType');
+  const dateEl = document.getElementById('cDate');
+  if (subEl && SUBS.includes(subject)) subEl.value = subject;
+  if (srcEl) srcEl.value = 'manual';
+  if (dateEl && dateStr) dateEl.value = dateStr;
+  populateClassChapterDropdown(true);
+  const cur = (db?.currentChapters?.[subject] || '').trim();
+  const sel = document.getElementById('cChapSelect');
+  const inp = document.getElementById('cChap');
+  if (cur && sel) {
+    sel.value = cur;
+    if (inp) { inp.value = cur; inp.style.display = 'none'; }
+  }
+  setTimeout(() => {
+    const formPanel = document.getElementById('classes')?.querySelector('.panel');
+    formPanel?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const noEl = document.getElementById('cNo');
+    if (noEl) noEl.focus({ preventScroll: true });
+  }, 120);
+}
+
+function toggleDailyClassCheck(key, checked, skipRedirect = false) {
   if (!db.dailyClassChecks) db.dailyClassChecks = {};
+  const m = String(key || '').match(/^pwcls-(\d{4}-\d{2}-\d{2})-(\d+)-(.+)$/);
+  const clsDate = m ? m[1] : today();
+  const clsSub = m ? m[3] : '';
   if (checked) {
     db.dailyClassChecks[key] = today();
-    showToast('✓ PW Class marked complete');
+    showToast(clsSub ? `✓ ${clsSub} PW Class marked — opening Log Class` : '✓ PW Class marked complete');
+    saveDB();
+    if (!skipRedirect && clsSub && SUBS.includes(clsSub)) {
+      setTimeout(() => openLogClassForSubject(clsSub, clsDate), 190);
+    }
   } else {
     delete db.dailyClassChecks[key];
+    saveDB();
   }
-  saveDB();
 }
 
 let ovTaskFilterMode = 'today';
@@ -400,33 +437,46 @@ function setOvTaskFilter(mode, btn) {
   renderDashboard();
 }
 
+function isPwClassSlotAttended(cur, idx, subject) {
+  const cKey = `pwcls-${cur}-${idx}-${subject}`;
+  const doneDate = (db.dailyClassChecks && db.dailyClassChecks[cKey]) || '';
+  if (doneDate) return { done: true, doneDate };
+  const logged = (db.classes || []).find(c =>
+    c.status === 'completed' && c.date === cur && c.subject === subject
+  );
+  if (logged) return { done: true, doneDate: logged.completedDate || logged.date || cur, autoFromLog: true };
+  return { done: false, doneDate: '' };
+}
+
 function getDailyTasksCombined() {
   const ds = today();
   const refDate = ds < getSlotStart() ? getSlotStart() : ds;
   const horizon = plus(refDate, 14);
   const tasks = [];
 
-  // 1. Scheduled PW Classes
-  let cur = ds < CLASS_CAL_START ? CLASS_CAL_START : ds;
-  const clsLimit = plus(cur, 7);
+  // 1. Scheduled PW Classes (include missed past 7 days so unattended PW classes become Overdue)
+  const pastLookback = plus(ds, -7);
+  let cur = pastLookback > CLASS_CAL_START ? pastLookback : CLASS_CAL_START;
+  const clsLimit = plus(ds, 7);
   while (cur <= clsLimit && cur <= getClassCalEnd()) {
     const slots = classesForDate(cur);
     slots.forEach((s, idx) => {
       const cKey = `pwcls-${cur}-${idx}-${s[0]}`;
-      const doneDate = (db.dailyClassChecks && db.dailyClassChecks[cKey]) || '';
-      const done = !!doneDate;
+      const status = isPwClassSlotAttended(cur, idx, s[0]);
+      const isOverdue = !status.done && cur < ds;
       tasks.push({
         uid: cKey,
         category: 'classes',
-        orderGroup: done ? 99 : 1,
-        badge: 'PW Class',
-        badgeColor: 'blue',
+        isPwClass: true,
+        orderGroup: status.done ? 99 : (isOverdue ? 0 : 1),
+        badge: isOverdue ? 'PW Class · Missed' : 'PW Class',
+        badgeColor: isOverdue ? 'late' : 'blue',
         date: cur,
-        doneDate,
+        doneDate: status.doneDate,
         subject: s[0],
         title: `${s[0]} Live / Recorded Lecture`,
         detail: idx === 0 ? 'Slot 1 (4:00–5:45 PM)' : 'Slot 2 (6:15 / 6:30 PM)',
-        done,
+        done: status.done,
         onToggle: `toggleDailyClassCheck('${cKey}', this.checked)`
       });
     });
@@ -1076,7 +1126,8 @@ function onClassChapterSelect(val) {
 }
 
 function toggleClassPracticeFields(type) {
-  const k = { DPP: 'Dpp', KNQ: 'Knq', KPP: 'Kpp' }[type];
+  const k = { DPP: 'Dpp', KNQ: 'Knq', KPP: 'Kpp', 'Class Question': 'ClassQ', ClassQ: 'ClassQ' }[type];
+  if (!k) return;
   const on = document.getElementById('c' + k + 'On')?.checked;
   ['Attempt', 'Correct'].forEach(s => {
     const el = document.getElementById('c' + k + s);
@@ -1104,12 +1155,17 @@ function addClassEntry() {
     duration,
     topic: topic || `${chapter} Lecture ${lecture}`,
     status: 'completed',
-    completedDate: date === today() ? date : '',
+    completedDate: date === today() ? date : today(),
     sourceType,
     revisions: {}
   };
 
-  const practiceTypes = [{ type: 'DPP', key: 'Dpp' }, { type: 'KNQ', key: 'Knq' }, { type: 'KPP', key: 'Kpp' }];
+  const practiceTypes = [
+    { type: 'DPP', key: 'Dpp' },
+    { type: 'KNQ', key: 'Knq' },
+    { type: 'KPP', key: 'Kpp' },
+    { type: 'Class Question', key: 'ClassQ' }
+  ];
   const selected = practiceTypes.filter(p => document.getElementById('c' + p.key + 'On')?.checked).map(p => ({
     ...p,
     attempted: Number(document.getElementById('c' + p.key + 'Attempt')?.value) || 0,
@@ -1124,7 +1180,7 @@ function addClassEntry() {
   if (!Array.isArray(db.practice)) db.practice = [];
   selected.forEach(p => {
     db.practice.push({
-      id: `${newEntry.id}-${p.type.toLowerCase()}`,
+      id: `${newEntry.id}-${p.key.toLowerCase()}`,
       classId: newEntry.id,
       subject,
       chapter,
@@ -1135,6 +1191,15 @@ function addClassEntry() {
       notes: `Logged with class ${lecture ? 'Lec ' + lecture : ''}`.trim(),
       fromClassLog: true
     });
+  });
+
+  // Auto-mark matching scheduled PW class slot as attended for this date & subject
+  const slotsForDay = classesForDate(date);
+  slotsForDay.forEach((s, idx) => {
+    if (s[0] === subject) {
+      if (!db.dailyClassChecks) db.dailyClassChecks = {};
+      db.dailyClassChecks[`pwcls-${date}-${idx}-${subject}`] = today();
+    }
   });
 
   if (sourceType === 'manual') {
@@ -1155,8 +1220,11 @@ function addClassEntry() {
     }
   }
 
-  ['cChap', 'cNo', 'cDur', 'cTopic'].forEach(id => document.getElementById(id).value = '');
-  ['Dpp', 'Knq', 'Kpp'].forEach(k => {
+  ['cChap', 'cNo', 'cDur', 'cTopic'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  ['Dpp', 'Knq', 'Kpp', 'ClassQ'].forEach(k => {
     const cb = document.getElementById('c' + k + 'On');
     const a = document.getElementById('c' + k + 'Attempt');
     const c = document.getElementById('c' + k + 'Correct');
@@ -1170,13 +1238,44 @@ function addClassEntry() {
   showToast(`✓ Logged ${subject}: ${chapter}`);
 }
 
+function setClassSourceFilter(val) {
+  const sel = document.getElementById('classSourceFilter');
+  if (sel) sel.value = val;
+  document.querySelectorAll('#classSourceTabs [data-csrc]').forEach(btn => {
+    btn.classList.toggle('active', (btn.dataset.csrc ?? '') === val);
+  });
+  renderClasses();
+}
+
+function parseLecOrder(lec) {
+  const m = String(lec || '').match(/\d+/);
+  return m ? Number(m[0]) : 0;
+}
+
 function renderClasses() {
   const q = (document.getElementById('classSearch')?.value || '').toLowerCase();
-  const src = document.getElementById('classSourceFilter')?.value || '';
+  const srcEl = document.getElementById('classSourceFilter');
+  const src = srcEl ? srcEl.value : 'manual';
   const sub = document.getElementById('classSubject')?.value || '';
   const st = document.getElementById('classStatus')?.value || '';
+  const sortOrder = document.getElementById('classSortOrder')?.value || 'newest';
 
-  const arr = db.classes.filter(c => {
+  document.querySelectorAll('#classSourceTabs [data-csrc]').forEach(btn => {
+    btn.classList.toggle('active', (btn.dataset.csrc ?? '') === src);
+  });
+
+  const manualCount = (db.classes || []).filter(c => c.sourceType === 'manual').length;
+  const oldCount = (db.classes || []).filter(c => c.sourceType === 'imported').length;
+  const countBadge = document.getElementById('classHistoryCount');
+  if (countBadge) {
+    countBadge.textContent = src === 'manual'
+      ? `${manualCount} Manual Classes`
+      : src === 'imported'
+        ? `${oldCount} Old Classes`
+        : `${db.classes.length} Total`;
+  }
+
+  let arr = (db.classes || []).filter(c => {
     if (src && c.sourceType !== src) return false;
     if (sub && c.subject !== sub) return false;
     if (st && c.status !== st) return false;
@@ -1184,25 +1283,50 @@ function renderClasses() {
     return true;
   });
 
+  arr = [...arr].sort((a, b) => {
+    if (sortOrder === 'oldest') {
+      return (a.date || '').localeCompare(b.date || '')
+        || parseLecOrder(a.lecture) - parseLecOrder(b.lecture)
+        || String(a.id).localeCompare(String(b.id));
+    }
+    if (sortOrder === 'lecture-desc') {
+      return parseLecOrder(b.lecture) - parseLecOrder(a.lecture)
+        || (b.date || '').localeCompare(a.date || '');
+    }
+    if (sortOrder === 'lecture-asc') {
+      return parseLecOrder(a.lecture) - parseLecOrder(b.lecture)
+        || (a.date || '').localeCompare(b.date || '');
+    }
+    // Default: newest / descending order first
+    return (b.date || '').localeCompare(a.date || '')
+      || parseLecOrder(b.lecture) - parseLecOrder(a.lecture)
+      || String(b.id).localeCompare(String(a.id));
+  });
+
   document.getElementById('classTable').innerHTML = arr.length ? `<div class="tablewrap"><table>
     <thead><tr><th>Subject &amp; Chapter</th><th>Lecture / Topic</th><th>Date</th><th>Duration</th><th>Classification</th><th>Status</th><th>Action</th></tr></thead>
-    <tbody>${arr.map(c => `
+    <tbody>${arr.map(c => {
+      const linkedPrac = (db.practice || []).filter(p => p.classId === c.id);
+      const pracChips = linkedPrac.length
+        ? `<div class="row" style="gap:4px;margin-top:3px">${linkedPrac.map(p => `<span class="tag" style="font-size:10px;padding:1px 5px">${esc(p.source === 'Class Question' ? 'Class Q' : p.source)} ${p.correct}/${p.attempted}</span>`).join('')}</div>`
+        : '';
+      return `
       <tr>
         <td><b>${esc(c.chapter)}</b><div class="small">${esc(c.subject)}</div></td>
-        <td>${c.lecture ? 'Lec ' + esc(c.lecture) + ' · ' : ''}${esc(c.topic)}</td>
-        <td>${c.date}</td>
+        <td>${c.lecture ? 'Lec ' + esc(c.lecture) + ' · ' : ''}${esc(c.topic)}${pracChips}</td>
+        <td style="white-space:nowrap">${esc(c.date)}</td>
         <td>${esc(c.duration || '—')}</td>
-        <td><span class="tag ${c.sourceType === 'imported' ? 'blue' : 'purple'}">${c.sourceType === 'imported' ? 'Imported · 1-Slot' : 'Manual · Current'}</span></td>
+        <td><span class="tag ${c.sourceType === 'imported' ? 'blue' : 'purple'}">${c.sourceType === 'imported' ? 'Old · 1-Slot' : 'Manual · Current'}</span></td>
         <td><span class="tag ${c.status === 'pending' ? 'due' : ''}">${esc(c.status)}</span></td>
         <td>
-          <div class="row">
+          <div class="row" style="flex-wrap:nowrap;gap:5px">
             <button class="sm" onclick="openEditClassModal('${c.id}')">✎ Edit</button>
             <button class="sm" onclick="toggleClassStatus('${c.id}')">${c.status === 'completed' ? 'Pending' : 'Complete'}</button>
             <button class="sm danger" onclick="deleteClassEntry('${c.id}')">✕</button>
           </div>
         </td>
-      </tr>
-    `).join('')}</tbody></table></div>` : '<div class="empty">No lectures match this filter.</div>';
+      </tr>`;
+    }).join('')}</tbody></table></div>` : `<div class="empty">${src === 'manual' ? 'No manual classes logged yet. Add one above or switch to <b>Old Classes</b> to view imported lectures.' : 'No lectures match this filter.'}</div>`;
 }
 
 function toggleClassStatus(id) {
