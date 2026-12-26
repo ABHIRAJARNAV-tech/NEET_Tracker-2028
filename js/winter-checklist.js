@@ -252,7 +252,7 @@ const WC_CAT_LABELS = {
   parked: 'Parked'
 };
 
-let wcPhaseFilter = 'all';
+let wcPhaseFilter = 'today';
 let wcCatFilter = 'all';
 let wcHideDone = false;
 let wcActiveSubtab = 'winter';
@@ -645,7 +645,11 @@ function showBacklogSubtab(which) {
 function wcScrollToDay(dayId) {
   if (wcPhaseFilter !== 'all') {
     const target = WC_DAYS.find(d => d.id === dayId);
-    if (target && target.phase !== wcPhaseFilter) {
+    const matchesToday = target && wcDayDate(target) === today();
+    if (
+      (wcPhaseFilter === 'today' && !matchesToday) ||
+      (wcPhaseFilter !== 'today' && target && target.phase !== wcPhaseFilter)
+    ) {
       wcPhaseFilter = 'all';
       renderWinterChecklist();
     }
@@ -862,8 +866,15 @@ function renderWinterChecklist() {
     `;
   }).join('');
 
+  const todayCardId = WC_DAYS.some(d => d.id === ds) ? ds : (adj.days.find(d => wcDayDate(d) >= ds)?.id || WC_DAYS[WC_DAYS.length - 1].id);
+  const todayCardDate = wcDayDate(adj.days.find(d => d.id === todayCardId) || WC_DAYS[WC_DAYS.length - 1]);
+
   const daysHtml = adj.days
-    .filter(d => wcPhaseFilter === 'all' || d.phase === wcPhaseFilter)
+    .filter(d => {
+      if (wcPhaseFilter === 'all') return true;
+      if (wcPhaseFilter === 'today') return wcDayDate(d) === todayCardDate;
+      return d.phase === wcPhaseFilter;
+    })
     .map(d => {
       const visibleTasks = d.displayTasks.filter(t => {
         if (wcCatFilter !== 'all' && t.cat !== wcCatFilter) return false;
@@ -952,7 +963,6 @@ function renderWinterChecklist() {
       `;
     }).join('');
 
-  const todayCardId = WC_DAYS.some(d => d.id === ds) ? ds : (adj.days.find(d => wcDayDate(d) >= ds)?.id || WC_DAYS[WC_DAYS.length - 1].id);
   const autoAdjustBanner = wc.autoAdjust && adj.shiftedTotal > 0 ? `
     <div class="wc-adjust-banner">
       <div>
@@ -1085,6 +1095,7 @@ function renderWinterChecklist() {
     <!-- FILTER BAR -->
     <div class="wc-filters">
       <div class="wc-phase-pills">
+        <button type="button" class="${wcPhaseFilter === 'today' ? 'active' : ''}" onclick="wcSetPhase('today')">Today</button>
         <button type="button" class="${wcPhaseFilter === 'all' ? 'active' : ''}" onclick="wcSetPhase('all')">All Days</button>
         <button type="button" class="${wcPhaseFilter === 'warmup' ? 'active' : ''}" onclick="wcSetPhase('warmup')">Warm-Up</button>
         <button type="button" class="${wcPhaseFilter === 'holiday' ? 'active' : ''}" onclick="wcSetPhase('holiday')">Holiday (27–2)</button>
