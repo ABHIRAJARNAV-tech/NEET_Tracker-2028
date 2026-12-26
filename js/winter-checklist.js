@@ -261,10 +261,11 @@ let wcResetTimer = null;
 
 function ensureWinterState() {
   if (!db.winterChecklist || typeof db.winterChecklist !== 'object') {
-    db.winterChecklist = { checked: {}, notes: {}, bondMins: 90, autoAdjust: true, syncedBacklogIds: {}, syncedBacklogMeta: {} };
+    db.winterChecklist = { checked: {}, doneDate: {}, notes: {}, bondMins: 90, autoAdjust: true, syncedBacklogIds: {}, syncedBacklogMeta: {} };
   }
   const wc = db.winterChecklist;
   if (!wc.checked || typeof wc.checked !== 'object') wc.checked = {};
+  if (!wc.doneDate || typeof wc.doneDate !== 'object') wc.doneDate = {};
   if (!wc.notes || typeof wc.notes !== 'object') wc.notes = {};
   if (!wc.syncedBacklogIds || typeof wc.syncedBacklogIds !== 'object') wc.syncedBacklogIds = {};
   if (!wc.syncedBacklogMeta || typeof wc.syncedBacklogMeta !== 'object') wc.syncedBacklogMeta = {};
@@ -278,7 +279,7 @@ function wcDayDate(day) {
 }
 
 // Dynamically redistributes missed unchecked lectures from past days into upcoming days
-// while keeping checked history and daily live/revision slots on their original calendar dates.
+// while keeping checked history on the day actually completed (doneDate) and daily live/rev slots fixed.
 function wcBuildDisplayDays(wc = ensureWinterState()) {
   const ds = today();
   if (!wc.autoAdjust) {
@@ -293,12 +294,36 @@ function wcBuildDisplayDays(wc = ensureWinterState()) {
 
   const pastDays = [];
   const activeDays = [];
+  const dayByDate = new Map();
   WC_DAYS.forEach(d => {
-    if (wcDayDate(d) < ds) pastDays.push(d);
+    const dd = wcDayDate(d);
+    if (!dayByDate.has(dd)) dayByDate.set(dd, d.id);
+    if (dd < ds) pastDays.push(d);
     else activeDays.push(d);
   });
 
-  // No missed past days or all days already passed (if past Jan 3, pull all pending into last card)
+  // Collect lectures completed on a DIFFERENT day than scheduled so they remain under the day finished
+  const completedElsewhereByDay = {};
+  const relocatedIds = new Set();
+  WC_DAYS.forEach(d => {
+    const origDate = wcDayDate(d);
+    d.tasks.forEach(t => {
+      if (t.cat === 'live' || !wc.checked[t.id]) return;
+      const fin = wc.doneDate?.[t.id];
+      if (fin && fin !== origDate && dayByDate.has(fin)) {
+        const targetId = dayByDate.get(fin);
+        if (!completedElsewhereByDay[targetId]) completedElsewhereByDay[targetId] = [];
+        completedElsewhereByDay[targetId].push({
+          ...t,
+          shiftedFrom: d.shortDay + ' ' + d.label.split(' ')[2],
+          shiftedFromId: d.id,
+          isCarried: true
+        });
+        relocatedIds.add(t.id);
+      }
+    });
+  });
+
   const missedLectures = [];
   const missedDateSet = new Set();
   const movedOutByDay = {};
@@ -314,7 +339,7 @@ function wcBuildDisplayDays(wc = ensureWinterState()) {
     movedOutByDay[d.id] = moved;
   });
 
-  if (!missedLectures.length) {
+  if (!missedLectures.length && !relocatedIds.size) {
     return {
       days: WC_DAYS.map(d => ({ ...d, displayTasks: d.tasks.map(t => ({ ...t })), movedOutCount: 0, movedInCount: 0 })),
       shiftedTotal: 0,
@@ -334,22 +359,20 @@ function wcBuildDisplayDays(wc = ensureWinterState()) {
     });
   });
 
-  // Sort combined queue so core chapters stay ordered: rotation -> bonding -> parked, preserving lecture order
   const catOrder = { rotation: 0, bonding: 1, parked: 2 };
   const combinedQueue = [...missedLectures, ...futurePending]
     .sort((a, b) => (catOrder[a.cat] ?? 9) - (catOrder[b.cat] ?? 9));
 
-  // Distribute queue across targetDays using original lecture capacity + balanced overflow
   const caps = targetDays.map(d => {
     const baseLec = d.tasks.filter(t => t.cat !== 'live').length;
-    const checkedLec = d.tasks.filter(t => t.cat !== 'live' && wc.checked[t.id]).length;
-    return Math.max(0, baseLec - checkedLec);
+    const checkedHere = d.tasks.filter(t => t.cat !== 'live' && wc.checked[t.id] && !relocatedIds.has(t.id)).length;
+    const doneRelocatedHere = (completedElsewhereByDay[d.id] || []).length;
+    return Math.max(0, baseLec - checkedHere - doneRelocatedHere);
   });
   let totalCap = caps.reduce((a, b) => a + b, 0);
   let overflow = Math.max(0, combinedQueue.length - totalCap);
   const extraPerDay = overflow > 0 ? Math.ceil(overflow / Math.max(1, targetDays.length)) : 0;
 
-  // Prefer distributing overflow onto holiday/after days first (more free hours), then warmup
   if (overflow > 0) {
     const prioIdx = targetDays
       .map((d, idx) => ({ idx, rank: d.phase === 'holiday' ? 0 : d.phase === 'after' ? 1 : 2 }))
@@ -375,23 +398,23 @@ function wcBuildDisplayDays(wc = ensureWinterState()) {
   });
 
   const displayDays = WC_DAYS.map(d => {
+    const relocHere = completedElsewhereByDay[d.id] || [];
     if (wcDayDate(d) < ds) {
-      // Past day keeps checked tasks + live/rev routine; unchecked lectures have been carried forward
-      const kept = d.tasks.filter(t => t.cat === 'live' || wc.checked[t.id]).map(t => ({ ...t }));
+      const kept = d.tasks.filter(t => (t.cat === 'live' || (wc.checked[t.id] && !relocatedIds.has(t.id)))).map(t => ({ ...t }));
       return {
         ...d,
-        displayTasks: kept,
+        displayTasks: [...kept, ...relocHere],
         movedOutCount: movedOutByDay[d.id] || 0,
-        movedInCount: 0
+        movedInCount: relocHere.length
       };
     }
-    const checkedLec = d.tasks.filter(t => t.cat !== 'live' && wc.checked[t.id]).map(t => ({ ...t }));
+    const checkedLec = d.tasks.filter(t => t.cat !== 'live' && wc.checked[t.id] && !relocatedIds.has(t.id)).map(t => ({ ...t }));
     const liveTasks = d.tasks.filter(t => t.cat === 'live').map(t => ({ ...t }));
     const shiftedHere = assignedByDay[d.id] || [];
-    const movedInCount = shiftedHere.filter(t => t.isCarried).length;
+    const movedInCount = shiftedHere.filter(t => t.isCarried).length + relocHere.length;
     return {
       ...d,
-      displayTasks: [...checkedLec, ...shiftedHere, ...liveTasks],
+      displayTasks: [...checkedLec, ...relocHere, ...shiftedHere, ...liveTasks],
       movedOutCount: 0,
       movedInCount
     };
@@ -667,12 +690,17 @@ function wcScrollToDay(dayId) {
 function renderWinterHomeBanner() {
   const el = document.getElementById('homeWinterBanner');
   if (!el) return;
+  const wc = ensureWinterState();
   const st = wcComputeStats();
-  const nextLabel = st.coreDone >= st.coreTotal
-    ? 'All 35 core lectures cleared!'
-    : st.nextPending.length
-      ? `Next: ${st.nextPending.map(t => t.title.replace('Chemical Bonding — ', 'Bond ').replace('Rotation — ', 'Rot ')).join(' · ')}`
-      : `Rot ${st.rotDone}/${st.rotTotal} · Bond ${st.bondDone}/${st.bondTotal}`;
+  const adj = wcBuildDisplayDays(wc);
+  const ds = today();
+  const todayObj = adj.days.find(d => wcDayDate(d) === ds) || adj.days.find(d => wcDayDate(d) >= ds) || adj.days[adj.days.length - 1];
+  const tDone = todayObj ? todayObj.displayTasks.filter(t => wc.checked[t.id]).length : 0;
+  const tTotal = todayObj ? todayObj.displayTasks.length : 0;
+  const subParts = [`Today: ${tDone}/${tTotal} done`];
+  if (adj.shiftedTotal > 0) subParts.push(`${adj.shiftedTotal} carried over`);
+  else if (st.coreDone >= st.coreTotal) subParts[0] = 'All 35 core lectures cleared!';
+  const nextLabel = subParts.join(' · ');
 
   el.innerHTML = `
     <span class="wc-home-ring-wrap">
@@ -708,12 +736,14 @@ function wcToggleTask(id, checked) {
   let syncMsg = '';
   if (checked) {
     wc.checked[id] = true;
+    wc.doneDate[id] = today();
     if (task.backlogKey) {
       const updated = wcApplySyncOnCheck(task);
       syncMsg = updated ? ` · Backlog auto-synced (-1)` : ` · Logged in Backlog`;
     }
   } else {
     delete wc.checked[id];
+    delete wc.doneDate[id];
     if (task.backlogKey) {
       const restored = wcApplySyncOnUncheck(task);
       syncMsg = restored ? ` · Restored +1 to Backlog` : '';
@@ -734,10 +764,12 @@ function wcToggleDay(dayId) {
     if (allDone) {
       if (wc.checked[t.id]) {
         delete wc.checked[t.id];
+        delete wc.doneDate[t.id];
         if (wcApplySyncOnUncheck(t)) touched++;
       }
     } else if (!wc.checked[t.id]) {
       wc.checked[t.id] = true;
+      wc.doneDate[t.id] = today();
       if (wcApplySyncOnCheck(t)) touched++;
     }
   });
@@ -969,7 +1001,7 @@ function renderWinterChecklist() {
         <b>⇄ Auto-Adjusted:</b> ${adj.shiftedTotal} missed lecture(s) from ${adj.missedDatesCount} past day(s) ${adj.pastCutoff ? 'gathered into catch-up queue.' : 'automatically redistributed across remaining days.'}
       </div>
       <div class="row" style="gap:6px;flex-shrink:0">
-        <button type="button" class="sm" onclick="wcScrollToDay('${todayCardId}')">Jump to Today</button>
+        ${wcPhaseFilter !== 'today' ? `<button type="button" class="sm" onclick="wcScrollToDay('${todayCardId}')">Jump to Today</button>` : ''}
         <button type="button" class="sm" onclick="wcToggleAutoAdjust()">View Original</button>
       </div>
     </div>

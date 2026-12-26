@@ -237,8 +237,9 @@ function loadDB(injectedObj) {
   if (!x.pwClassWeeklyPlan) x.pwClassWeeklyPlan = buildDefaultPwClassWeeklyPlan();
   if (!x.pwClassOverrides || typeof x.pwClassOverrides !== 'object') x.pwClassOverrides = {};
   if (!x.studyLogs || typeof x.studyLogs !== 'object') x.studyLogs = {};
+  if (x.streakMinHours === undefined || x.streakMinHours === null) x.streakMinHours = 1;
   if (!x.winterChecklist || typeof x.winterChecklist !== 'object') {
-    x.winterChecklist = { checked: {}, notes: {}, bondMins: 90, syncedBacklogIds: {}, syncedBacklogMeta: {} };
+    x.winterChecklist = { checked: {}, doneDate: {}, notes: {}, bondMins: 90, autoAdjust: true, syncedBacklogIds: {}, syncedBacklogMeta: {} };
   }
   return x;
 }
@@ -274,6 +275,7 @@ function buildBlankState() {
     pyqExamPreset: 'avg',
     pyqWeightOverrides: {},
     dailyGoalHours: 8,
+    streakMinHours: 1,
     mockTests: [],
     neet2028Date: '2028-05-07',
     oneSlotStartDate: today(),
@@ -283,7 +285,7 @@ function buildBlankState() {
     pwClassWeeklyPlan: buildDefaultPwClassWeeklyPlan(),
     pwClassOverrides: {},
     studyLogs: {},
-    winterChecklist: { checked: {}, notes: {}, bondMins: 90, syncedBacklogIds: {}, syncedBacklogMeta: {} }
+    winterChecklist: { checked: {}, doneDate: {}, notes: {}, bondMins: 90, autoAdjust: true, syncedBacklogIds: {}, syncedBacklogMeta: {} }
   };
 }
 
@@ -338,6 +340,12 @@ function showTab(id) {
     showRevisionSubtab('current');
     return;
   }
+  if (id === 'mistakes') {
+    showTab('practice');
+    renderMistakeVault();
+    setTimeout(() => document.getElementById('mistakeVaultPanel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
+    return;
+  }
   document.querySelectorAll('.content').forEach(x => x.classList.toggle('active', x.id === id));
   document.querySelectorAll('#mainTabs .tab[data-tab]').forEach(x => x.classList.toggle('active', x.dataset.tab === id));
   const bottomMap = { home: 'home', dashboard: 'dashboard', tracker: 'tracker', aiIntel: 'aiIntel', settings: 'settings' };
@@ -349,8 +357,7 @@ function showTab(id) {
   if (id === 'revisions') { renderOneSlotTab(); renderCurrentChapterTab(); showRevisionSubtab('oneslot'); }
   if (id === 'classes') { populateClassChapterDropdown(); renderClasses(); }
   if (id === 'mockAnalytics') requestAnimationFrame(() => { renderMockTests(); renderAnalyticsCharts(); drawMockScoreChart(); });
-  if (id === 'practice') renderPractice();
-  if (id === 'mistakes') renderMistakeVault();
+  if (id === 'practice') { renderPractice(); renderMistakeVault(); }
   if (id === 'backlog') {
     renderBacklogs();
     if (typeof showBacklogSubtab === 'function') showBacklogSubtab(typeof wcActiveSubtab === 'string' ? wcActiveSubtab : 'winter');

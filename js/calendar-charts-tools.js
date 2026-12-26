@@ -623,6 +623,8 @@ function setStudyHoursForDate(dateStr, hrs) {
   saveDB();
 }
 
+const SW_LS_KEY = 'neet_sw_start_v1';
+const POMO_LS_KEY = 'neet_pomo_state_v1';
 let studyRun = null, studyTick = null;
 
 function syncTimerFabBadge() {
@@ -630,7 +632,7 @@ function syncTimerFabBadge() {
   const badge = document.getElementById('timerFabLiveBadge');
   if (!fab || !badge) return;
   if (studyRun) {
-    const sec = Math.floor((Date.now() - studyRun) / 1000);
+    const sec = Math.max(0, Math.floor((Date.now() - studyRun) / 1000));
     const m = String(Math.floor(sec / 60)).padStart(2, '0');
     const s = String(sec % 60).padStart(2, '0');
     fab.classList.add('running');
@@ -645,15 +647,29 @@ function syncTimerFabBadge() {
   }
 }
 
+function updateStopwatchDisplay() {
+  const el = document.getElementById('timerDisplay');
+  if (!el) return;
+  if (!studyRun) { el.textContent = '00:00:00'; return; }
+  const sec = Math.max(0, Math.floor((Date.now() - studyRun) / 1000));
+  el.textContent = new Date(sec * 1000).toISOString().slice(11, 19);
+}
+
+function ensureStopwatchInterval() {
+  clearInterval(studyTick);
+  updateStopwatchDisplay();
+  syncTimerFabBadge();
+  studyTick = setInterval(() => {
+    updateStopwatchDisplay();
+    syncTimerFabBadge();
+  }, 1000);
+}
+
 function studyStart() {
   if (studyRun) return;
   studyRun = Date.now();
-  syncTimerFabBadge();
-  studyTick = setInterval(() => {
-    const sec = Math.floor((Date.now() - studyRun) / 1000);
-    document.getElementById('timerDisplay').textContent = new Date(sec * 1000).toISOString().slice(11, 19);
-    syncTimerFabBadge();
-  }, 1000);
+  try { localStorage.setItem(SW_LS_KEY, String(studyRun)); } catch (e) {}
+  ensureStopwatchInterval();
   showToast('⏱ Stopwatch started');
 }
 function studyStop() {
@@ -667,9 +683,10 @@ function studyStop() {
 }
 function studyReset() {
   studyRun = null;
+  try { localStorage.removeItem(SW_LS_KEY); } catch (e) {}
   clearInterval(studyTick);
   studyTick = null;
-  document.getElementById('timerDisplay').textContent = '00:00:00';
+  updateStopwatchDisplay();
   syncTimerFabBadge();
 }
 function syncManualStudyCurrentBadge() {
@@ -828,16 +845,63 @@ function renderStudyHours(forceList = false) {
   renderRecentStudyLogsList(forceList);
 }
 
-let pomoSec = 25 * 60, pomoMax = 25 * 60, pomoTick = null;
+let pomoSec = 25 * 60, pomoMax = 25 * 60, pomoTick = null, pomoEndTs = null;
+function savePomoState(running) {
+  try {
+    localStorage.setItem(POMO_LS_KEY, JSON.stringify({
+      running: !!running,
+      pomoSec,
+      pomoMax,
+      pomoEndTs: running ? pomoEndTs : null
+    }));
+  } catch (e) {}
+}
+function clearPomoState() {
+  try { localStorage.removeItem(POMO_LS_KEY); } catch (e) {}
+}
+function finishPomoSession() {
+  clearInterval(pomoTick);
+  pomoTick = null;
+  pomoEndTs = null;
+  pomoSec = pomoMax;
+  clearPomoState();
+  addStudyHours(today(), +(pomoMax / 3600).toFixed(2));
+  const btn = document.getElementById('pomoBtn');
+  if (btn) btn.textContent = '▶ Start Session';
+  updatePomoDisplay();
+  syncTimerFabBadge();
+  renderStudyHours();
+  renderStreakHeatmap();
+  renderHomeDashboard();
+  showToast('🎉 Pomodoro session complete! Hours added to daily goal.');
+}
+function startPomoInterval() {
+  clearInterval(pomoTick);
+  pomoTick = setInterval(() => {
+    if (pomoEndTs) {
+      pomoSec = Math.max(0, Math.ceil((pomoEndTs - Date.now()) / 1000));
+    } else if (pomoSec > 0) {
+      pomoSec--;
+    }
+    if (pomoSec > 0) {
+      updatePomoDisplay();
+      syncTimerFabBadge();
+    } else {
+      finishPomoSession();
+    }
+  }, 1000);
+}
 function setPomodoroPreset(mins) {
-  clearInterval(pomoTick); pomoTick = null;
+  clearInterval(pomoTick); pomoTick = null; pomoEndTs = null;
   pomoMax = mins * 60; pomoSec = pomoMax;
+  clearPomoState();
   document.querySelectorAll('[data-pomo-mins]').forEach(btn => {
     btn.classList.toggle('primary', Number(btn.dataset.pomoMins) === mins);
   });
   updatePomoDisplay();
   syncTimerFabBadge();
-  document.getElementById('pomoBtn').textContent = '▶ Start Session';
+  const btn = document.getElementById('pomoBtn');
+  if (btn) btn.textContent = '▶ Start Session';
 }
 function updatePomoDisplay() {
   const m = String(Math.floor(pomoSec / 60)).padStart(2, '0');
@@ -848,31 +912,61 @@ function updatePomoDisplay() {
 function togglePomo() {
   const btn = document.getElementById('pomoBtn');
   if (pomoTick) {
-    clearInterval(pomoTick); pomoTick = null;
-    btn.textContent = '▶ Resume Session';
+    if (pomoEndTs) pomoSec = Math.max(0, Math.ceil((pomoEndTs - Date.now()) / 1000));
+    clearInterval(pomoTick); pomoTick = null; pomoEndTs = null;
+    savePomoState(false);
+    if (btn) btn.textContent = '▶ Resume Session';
+    updatePomoDisplay();
     syncTimerFabBadge();
   } else {
-    btn.textContent = '⏸ Pause';
-    pomoTick = setInterval(() => {
-      if (pomoSec > 0) {
-        pomoSec--;
-        updatePomoDisplay();
-        syncTimerFabBadge();
-      } else {
-        clearInterval(pomoTick); pomoTick = null;
-        addStudyHours(today(), +(pomoMax / 3600).toFixed(2));
-        btn.textContent = '▶ Start Session';
-        syncTimerFabBadge();
-        renderStudyHours();
-        renderStreakHeatmap();
-        renderHomeDashboard();
-        showToast('🎉 Pomodoro session complete! Hours added to daily goal.');
-      }
-    }, 1000);
+    pomoEndTs = Date.now() + pomoSec * 1000;
+    savePomoState(true);
+    if (btn) btn.textContent = '⏸ Pause';
+    startPomoInterval();
     syncTimerFabBadge();
   }
 }
 function resetPomo() { setPomodoroPreset(Math.round(pomoMax / 60)); }
+
+function restorePersistedTimers() {
+  try {
+    const swRaw = localStorage.getItem(SW_LS_KEY);
+    const swTs = Number(swRaw);
+    if (swRaw && isFinite(swTs) && swTs > 0 && swTs <= Date.now()) {
+      studyRun = swTs;
+      ensureStopwatchInterval();
+    }
+  } catch (e) {}
+  try {
+    const raw = localStorage.getItem(POMO_LS_KEY);
+    if (!raw) return;
+    const st = JSON.parse(raw);
+    if (!st || typeof st !== 'object') return;
+    pomoMax = Math.max(60, Number(st.pomoMax) || 1500);
+    const mins = Math.round(pomoMax / 60);
+    document.querySelectorAll('[data-pomo-mins]').forEach(btn => {
+      btn.classList.toggle('primary', Number(btn.dataset.pomoMins) === mins);
+    });
+    const btn = document.getElementById('pomoBtn');
+    if (st.running && st.pomoEndTs) {
+      const rem = Math.ceil((Number(st.pomoEndTs) - Date.now()) / 1000);
+      if (rem > 0) {
+        pomoSec = rem;
+        pomoEndTs = Number(st.pomoEndTs);
+        if (btn) btn.textContent = '⏸ Pause';
+        updatePomoDisplay();
+        startPomoInterval();
+        syncTimerFabBadge();
+      } else {
+        finishPomoSession();
+      }
+    } else if (Number(st.pomoSec) > 0 && Number(st.pomoSec) < pomoMax) {
+      pomoSec = Number(st.pomoSec);
+      if (btn) btn.textContent = '▶ Resume Session';
+      updatePomoDisplay();
+    }
+  } catch (e) {}
+}
 
 let audioCtx = null, activeSoundNode = null, activeSoundExtra = null, activeGainNode = null, activeSoundType = null;
 function stopAmbientSound() {
@@ -944,6 +1038,39 @@ function updateAmbientVolume(v) {
   if (activeGainNode) activeGainNode.gain.value = +v;
 }
 
+function getStreakMinHours() {
+  const v = Number(db?.streakMinHours);
+  return (isFinite(v) && v >= 0) ? v : 1;
+}
+function setStreakMinHours(rawVal) {
+  const v = Math.max(0.5, Math.min(16, Number(String(rawVal || '1').replace(',', '.')) || 1));
+  db.streakMinHours = v;
+  saveDB();
+  renderStreakHeatmap();
+  renderHomeDashboard();
+  showToast(`🔥 Streak threshold set to ${v}h/day`);
+}
+function computeStudyStreak(minHours = getStreakMinHours()) {
+  const logs = (db && db.studyLogs) ? db.studyLogs : {};
+  const ds = today();
+  const qualifies = d => (Number(logs[d]) || 0) >= minHours;
+
+  let current = 0;
+  let cursor = qualifies(ds) ? ds : plus(ds, -1);
+  while (qualifies(cursor) && current < 730) {
+    current++;
+    cursor = plus(cursor, -1);
+  }
+
+  let best = 0, run = 0;
+  for (let i = 180; i >= 0; i--) {
+    const d = plus(ds, -i);
+    if (qualifies(d)) { run++; if (run > best) best = run; }
+    else run = 0;
+  }
+  return { current, best, minHours };
+}
+
 let heatmapDays = 28;
 function toggleHeatmapRange() {
   heatmapDays = heatmapDays === 28 ? 84 : 28;
@@ -958,6 +1085,9 @@ function renderStreakHeatmap() {
   const hm = document.getElementById('streakHeatmap');
   if (!hm) return;
   const sessions = studyStore();
+  const minHrs = getStreakMinHours();
+  const sel = document.getElementById('streakMinHoursSel');
+  if (sel && sel.value !== String(minHrs)) sel.value = String(minHrs);
   let activeDays = 0;
   let cells = '';
   for (let i = heatmapDays - 1; i >= 0; i--) {
@@ -965,12 +1095,15 @@ function renderStreakHeatmap() {
     const hrs = sessions.filter(s => s.date === ds).reduce((a, b) => a + (+b.hours || 0), 0);
     const prac = db.practice.filter(p => p.date === ds).length;
     const score = hrs + prac * 1.5;
-    if (score > 0) activeDays++;
+    if (hrs >= minHrs) activeDays++;
     const lv = score === 0 ? 0 : score < 2 ? 1 : score < 4 ? 2 : score < 6 ? 3 : 4;
-    cells += `<div class="hm-cell" data-lv="${lv}" title="${ds}: ${hrs.toFixed(1)}h study, ${prac} practice logs"></div>`;
+    cells += `<div class="hm-cell" data-lv="${lv}" title="${ds}: ${hrs.toFixed(1)}h study, ${prac} practice logs${hrs >= minHrs ? ' ✓ streak' : ''}"></div>`;
   }
   hm.innerHTML = cells;
+  const streak = computeStudyStreak(minHrs);
   const box = document.getElementById('streakStatsBox');
-  if (box) box.innerHTML = `Active Study Days (Last ${heatmapDays}d): <b>${activeDays} / ${heatmapDays} days</b>`;
+  if (box) {
+    box.innerHTML = `🔥 Streak: <b>${streak.current}d</b> (Best: <b>${streak.best}d</b>) · Days ≥ ${minHrs}h: <b>${activeDays} / ${heatmapDays}</b>`;
+  }
 }
 

@@ -577,6 +577,25 @@ function getDailyTasksCombined() {
     });
   });
 
+  // 8. Due Mistake Vault Reviews
+  (db.mistakeVault || []).forEach(m => {
+    const isOpen = m && (m.status ? m.status === 'open' : !m.resolved);
+    if (!isOpen || !m.nextReview || m.nextReview > ds) return;
+    tasks.push({
+      uid: `mv-rev-${m.id}`,
+      category: 'current',
+      orderGroup: m.nextReview < ds ? 4 : 5,
+      badge: 'Mistake Review',
+      badgeColor: 'late',
+      date: m.nextReview,
+      subject: m.subject || 'General',
+      title: `${m.chapter || 'General'} · ${m.category || 'Error'}`,
+      detail: `${m.question || ''} — Fix: ${m.fix || ''}`,
+      done: false,
+      onToggle: `scheduleMistakeReview('${m.id}', 7)`
+    });
+  });
+
   return tasks.sort((a, b) => Number(a.done) - Number(b.done) || a.orderGroup - b.orderGroup || a.date.localeCompare(b.date));
 }
 
@@ -673,6 +692,10 @@ function renderHomeDashboard() {
   set('homeHoursDone', hrs.toFixed(1) + 'h');
   set('homeHoursGoal', goal + 'h');
   set('homeHoursPercent', `${hourPct}% of study-hour goal`);
+  if (typeof computeStudyStreak === 'function') {
+    const sk = computeStudyStreak();
+    set('homeStreakPill', `🔥 ${sk.current}d streak · Best ${sk.best}d`);
+  }
   const hourBar = document.getElementById('homeHoursProgress');
   if (hourBar) hourBar.style.width = hourPct + '%';
 
@@ -971,26 +994,30 @@ function renderOneSlotTab() {
   });
 
   document.getElementById('twoSlotTable').innerHTML = rows.length ? `<div class="tablewrap"><table>
-    <thead><tr><th>Date</th><th>Subject</th><th>1-Slot Chapter</th><th>Daily Mode</th><th>Cycle &amp; Order</th><th>Status</th><th>Done</th></tr></thead>
+    <thead><tr><th>Date, Chapter &amp; Done</th><th>Mode &amp; Status</th></tr></thead>
     <tbody>${rows.map(t => {
       const subQueue = db.twoSlotQueues[t.subject] || [];
       const options = subQueue.includes(t.chapter) ? subQueue : [t.chapter, ...subQueue];
       return `
       <tr>
-        <td style="white-space:nowrap"><b>${t.date}</b></td>
-        <td><span class="tag">${t.subject}</span></td>
-        <td>
-          <div class="row" style="flex-wrap:nowrap;gap:6px">
-            <select style="height:32px;font-size:12px;font-weight:700;min-width:120px;max-width:170px" onchange="quickSelectSlotChapter('${t.date}','${t.subject}',this.value)">
+        <td style="min-width:190px">
+          <div class="row" style="gap:6px;flex-wrap:nowrap;align-items:center;margin-bottom:5px">
+            <input class="check" type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTwoSlotCheck('${t.checkKey}', this.checked)">
+            <b>${t.date}</b>
+            <span class="tag">${t.subject}</span>
+          </div>
+          <div class="row" style="flex-wrap:nowrap;gap:5px">
+            <select style="height:32px;font-size:12px;font-weight:700;min-width:110px;max-width:170px;flex:1" onchange="quickSelectSlotChapter('${t.date}','${t.subject}',this.value)">
               ${options.map(ch => `<option value="${esc(ch)}" ${ch === t.chapter ? 'selected' : ''}>${esc(ch)}</option>`).join('')}
             </select>
-            <button class="sm" onclick="openChangeSlotChapterModal('${t.date}','${t.subject}',${t.orderIndex - 1})" title="Edit chapter">✎ Edit</button>
+            <button type="button" class="sm" style="padding:3px 7px;font-size:11px" onclick="openChangeSlotChapterModal('${t.date}','${t.subject}',${t.orderIndex - 1})" title="Edit chapter">✎</button>
           </div>
         </td>
-        <td><span class="tag ${t.isPracticeOnly ? 'purple' : 'blue'}">${esc(t.taskMode)}</span></td>
-        <td>Cycle ${t.cycle} (#${t.orderIndex}/${t.totalInQueue})</td>
-        <td><span class="tag ${t.done ? '' : t.date < ds ? 'late' : t.date === ds ? 'due' : 'blue'}">${t.done ? 'Completed' : t.date < ds ? 'Overdue' : t.date === ds ? 'Due Today' : 'Scheduled'}</span></td>
-        <td><input class="check" type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTwoSlotCheck('${t.checkKey}', this.checked)"></td>
+        <td>
+          <span class="tag ${t.done ? '' : t.date < ds ? 'late' : t.date === ds ? 'due' : 'blue'}">${t.done ? 'Completed' : t.date < ds ? 'Overdue' : t.date === ds ? 'Due Today' : 'Scheduled'}</span>
+          <div style="margin-top:4px"><span class="tag ${t.isPracticeOnly ? 'purple' : 'blue'}" style="font-size:10px">${esc(t.taskMode)}</span></div>
+          <div class="small" style="margin-top:2px">Cycle ${t.cycle} (#${t.orderIndex}/${t.totalInQueue})</div>
+        </td>
       </tr>`;
     }).join('')}</tbody></table></div>` : '<div class="empty">No 1-Slot revisions match this filter.</div>';
 
@@ -1138,7 +1165,7 @@ function toggleClassPracticeFields(type) {
   });
 }
 
-function addClassEntry() {
+function addClassEntry(skipDupCheck = false) {
   const subject = document.getElementById('cSub').value;
   const sourceType = document.getElementById('cSourceType').value;
   const selVal = document.getElementById('cChapSelect')?.value || '';
@@ -1148,6 +1175,26 @@ function addClassEntry() {
   const duration = document.getElementById('cDur').value.trim();
   const topic = document.getElementById('cTopic').value.trim();
   if (!chapter) return showToast('Enter a chapter name first.', true);
+
+  if (!skipDupCheck && lecture) {
+    const dup = (db.classes || []).find(c =>
+      c.subject === subject &&
+      String(c.chapter || '').trim().toLowerCase() === chapter.toLowerCase() &&
+      String(c.lecture || '').trim().toLowerCase() === lecture.toLowerCase() &&
+      c.date === date
+    );
+    if (dup) {
+      openModal(`
+        <h2>⚠ Duplicate Lecture Found</h2>
+        <p class="small">You already logged <b>${esc(subject)} · ${esc(chapter)} (Lec ${esc(lecture)})</b> on <b>${esc(date)}</b>. Log another entry anyway?</p>
+        <div class="row" style="margin-top:16px;justify-content:flex-end">
+          <button type="button" onclick="closeEditModal()">Cancel</button>
+          <button type="button" class="primary" onclick="closeEditModal();addClassEntry(true)">Log Anyway</button>
+        </div>
+      `);
+      return;
+    }
+  }
 
   const newEntry = {
     id: 'm-' + Date.now(),
@@ -1316,29 +1363,34 @@ function renderClasses() {
   });
 
   document.getElementById('classTable').innerHTML = arr.length ? `<div class="tablewrap"><table>
-    <thead><tr><th>Subject &amp; Chapter</th><th>Lecture / Topic</th><th>Date</th><th>Duration</th><th>Classification</th><th>Status</th><th>Action</th></tr></thead>
+    <thead><tr><th>Subject, Chapter &amp; Actions</th><th>Lecture / Topic</th><th>Date &amp; Info</th></tr></thead>
     <tbody>${arr.map(c => {
       const linkedPrac = (db.practice || []).filter(p => p.classId === c.id);
       const pracChips = linkedPrac.length
-        ? `<div class="row" style="gap:4px;margin-top:3px">${linkedPrac.map(p => `<span class="tag" style="font-size:10px;padding:1px 5px">${esc(p.source === 'Class Question' ? 'Class Q' : p.source)} ${p.correct}/${p.attempted}</span>`).join('')}</div>`
+        ? `<div class="row" style="gap:4px;margin-top:4px">${linkedPrac.map(p => `<span class="tag" style="font-size:10px;padding:1px 5px">${esc(p.source === 'Class Question' ? 'Class Q' : p.source)} ${p.correct}/${p.attempted}</span>`).join('')}</div>`
         : '';
       return `
       <tr>
-        <td><b>${esc(c.chapter)}</b><div class="small">${esc(c.subject)}</div></td>
-        <td>${c.lecture ? 'Lec ' + esc(c.lecture) + ' · ' : ''}${esc(c.topic)}${pracChips}</td>
-        <td style="white-space:nowrap">${esc(c.date)}</td>
-        <td>${esc(c.duration || '—')}</td>
-        <td><span class="tag ${c.sourceType === 'imported' ? 'blue' : 'purple'}">${c.sourceType === 'imported' ? 'Old · 1-Slot' : 'Manual · Current'}</span></td>
-        <td><span class="tag ${c.status === 'pending' ? 'due' : ''}">${esc(c.status)}</span></td>
-        <td>
-          <div class="row" style="flex-wrap:nowrap;gap:5px">
-            <button class="sm" onclick="openEditClassModal('${c.id}')">✎ Edit</button>
-            <button class="sm" onclick="toggleClassStatus('${c.id}')">${c.status === 'completed' ? 'Pending' : 'Complete'}</button>
-            <button class="sm danger" onclick="deleteClassEntry('${c.id}')">✕</button>
+        <td style="min-width:165px">
+          <b>${esc(c.chapter)}</b>
+          <div class="small">${esc(c.subject)}</div>
+          <div class="row" style="flex-wrap:nowrap;gap:4px;margin-top:5px">
+            <button type="button" class="sm" style="padding:3px 7px;font-size:10.5px" onclick="openEditClassModal('${c.id}')">✎ Edit</button>
+            <button type="button" class="sm" style="padding:3px 6px;font-size:10.5px" onclick="toggleClassStatus('${c.id}')">${c.status === 'completed' ? 'Pending' : 'Done'}</button>
+            <button type="button" class="sm danger" style="padding:3px 6px;font-size:10.5px" onclick="deleteClassEntry('${c.id}')">✕</button>
+          </div>
+        </td>
+        <td>${c.lecture ? '<b>Lec ' + esc(c.lecture) + '</b> · ' : ''}${esc(c.topic)}${pracChips}</td>
+        <td style="white-space:nowrap">
+          <div><b>${esc(c.date)}</b></div>
+          <div class="small">${esc(c.duration || '—')}</div>
+          <div class="row" style="gap:3px;margin-top:3px">
+            <span class="tag ${c.sourceType === 'imported' ? 'blue' : 'purple'}" style="font-size:9.5px;padding:1px 5px">${c.sourceType === 'imported' ? 'Old' : 'Manual'}</span>
+            <span class="tag ${c.status === 'pending' ? 'due' : ''}" style="font-size:9.5px;padding:1px 5px">${esc(c.status)}</span>
           </div>
         </td>
       </tr>`;
-    }).join('')}</tbody></table></div>` : `<div class="empty">${src === 'manual' ? 'No manual classes logged yet. Add one above or switch to <b>Old Classes</b> to view imported lectures.' : 'No lectures match this filter.'}</div>`;
+    }).join('')}</tbody></table></div>` : `<div class="empty">${src === 'manual' ? 'No manual classes logged yet. Add one above or switch to <b>Old / Imported</b> to view imported lectures.' : 'No lectures match this filter.'}</div>`;
 }
 
 function toggleClassStatus(id) {

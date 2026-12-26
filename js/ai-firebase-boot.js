@@ -91,7 +91,7 @@ function computeAdvancedAiIntel() {
 
   // 4. Spaced-repetition adherence (15%)
   const tday = typeof today === 'function' ? today() : new Date().toISOString().slice(0, 10);
-  const dueOrLateRev = revisions.filter(r => !r.done && r.due <= tday).length;
+  const dueOrLateRev = revisions.filter(r => !r.done && r.date <= tday).length;
   const doneRev = revisions.filter(r => r.done).length;
   const revHealth = revisions.length ? Math.max(25, Math.min(100, Math.round(((doneRev + Math.max(0, revisions.length - dueOrLateRev)) / (revisions.length * 1.4)) * 100))) : 80;
 
@@ -115,6 +115,8 @@ function computeAdvancedAiIntel() {
 
   const targetDateStr = db.neet2028Date || '2028-05-07';
   const daysLeft = Math.max(1, Math.round((new Date(targetDateStr + 'T00:00:00') - new Date()) / 86400000));
+
+  const isMistakeOpen = m => (m && m.status ? m.status === 'open' : !m?.resolved);
 
   // 4-Subject PYQ-Weighted Diagnostic Matrix
   const subjects = ['Botany', 'Zoology', 'Chemistry', 'Physics'];
@@ -144,7 +146,7 @@ function computeAdvancedAiIntel() {
       ? Math.round(withSubMock.reduce((s, m) => s + (+m[subKey] || 0), 0) / withSubMock.length)
       : (mockTests.length ? Math.round(mockScoreAvg / 4) : null);
 
-    const openMistakes = mistakes.filter(m => m.subject === sub && !m.resolved).length;
+    const openMistakes = mistakes.filter(m => m.subject === sub && isMistakeOpen(m)).length;
     const backlogLecs = backlogs.filter(b => b.subject === sub).reduce((s, b) => s + (+b.count || 0), 0);
     const roiScore = marksUpside * 0.75 + openMistakes * 7 + backlogLecs * 2.2 + (mockAvg !== null ? (180 - mockAvg) * 0.55 : 15);
     return {
@@ -207,7 +209,7 @@ function computeAdvancedAiIntel() {
 
   // Mistake Vault hotspots
   const mvMap = new Map();
-  mistakes.filter(m => !m.resolved).forEach(m => {
+  mistakes.filter(isMistakeOpen).forEach(m => {
     const key = (m.subject || 'Other') + '||' + (m.chapter || 'General');
     mvMap.set(key, (mvMap.get(key) || 0) + 1);
   });
@@ -997,8 +999,7 @@ function renderAll() {
   }
   else if (activeTabId === 'classes') renderClasses();
   else if (activeTabId === 'mockAnalytics') { renderMockTests(); renderAnalyticsCharts(); }
-  else if (activeTabId === 'practice') renderPractice();
-  else if (activeTabId === 'mistakes') renderMistakeVault();
+  else if (activeTabId === 'practice' || activeTabId === 'mistakes') { renderPractice(); renderMistakeVault(); }
   else if (activeTabId === 'backlog') {
     renderBacklogs();
     if (typeof renderWinterChecklist === 'function') renderWinterChecklist();
@@ -1044,6 +1045,7 @@ window.addEventListener('DOMContentLoaded', () => {
   populateClassChapterDropdown();
   renderStudyHours();
   renderStreakHeatmap();
+  if (typeof restorePersistedTimers === 'function') restorePersistedTimers();
   startFirebaseSync();
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
