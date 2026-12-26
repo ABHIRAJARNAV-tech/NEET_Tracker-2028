@@ -993,27 +993,27 @@ function renderOneSlotTab() {
     return true;
   });
 
-  document.getElementById('twoSlotTable').innerHTML = rows.length ? `<div class="tablewrap"><table>
+  document.getElementById('twoSlotTable').innerHTML = rows.length ? `<div class="tablewrap"><table class="compact-table">
     <thead><tr><th>Date, Chapter &amp; Done</th><th>Mode &amp; Status</th></tr></thead>
     <tbody>${rows.map(t => {
       const subQueue = db.twoSlotQueues[t.subject] || [];
       const options = subQueue.includes(t.chapter) ? subQueue : [t.chapter, ...subQueue];
       return `
       <tr>
-        <td style="min-width:190px">
-          <div class="row" style="gap:6px;flex-wrap:nowrap;align-items:center;margin-bottom:5px">
+        <td style="width:62%">
+          <div class="row" style="gap:5px;flex-wrap:wrap;align-items:center;margin-bottom:5px">
             <input class="check" type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTwoSlotCheck('${t.checkKey}', this.checked)">
             <b>${t.date}</b>
             <span class="tag">${t.subject}</span>
           </div>
-          <div class="row" style="flex-wrap:nowrap;gap:5px">
-            <select style="height:32px;font-size:12px;font-weight:700;min-width:110px;max-width:170px;flex:1" onchange="quickSelectSlotChapter('${t.date}','${t.subject}',this.value)">
+          <div class="row" style="flex-wrap:nowrap;gap:4px">
+            <select style="height:30px;font-size:11.5px;font-weight:700;min-width:0;width:100%;flex:1" onchange="quickSelectSlotChapter('${t.date}','${t.subject}',this.value)">
               ${options.map(ch => `<option value="${esc(ch)}" ${ch === t.chapter ? 'selected' : ''}>${esc(ch)}</option>`).join('')}
             </select>
-            <button type="button" class="sm" style="padding:3px 7px;font-size:11px" onclick="openChangeSlotChapterModal('${t.date}','${t.subject}',${t.orderIndex - 1})" title="Edit chapter">✎</button>
+            <button type="button" class="sm" style="padding:3px 6px;font-size:11px;flex-shrink:0" onclick="openChangeSlotChapterModal('${t.date}','${t.subject}',${t.orderIndex - 1})" title="Edit chapter">✎</button>
           </div>
         </td>
-        <td>
+        <td style="width:38%">
           <span class="tag ${t.done ? '' : t.date < ds ? 'late' : t.date === ds ? 'due' : 'blue'}">${t.done ? 'Completed' : t.date < ds ? 'Overdue' : t.date === ds ? 'Due Today' : 'Scheduled'}</span>
           <div style="margin-top:4px"><span class="tag ${t.isPracticeOnly ? 'purple' : 'blue'}" style="font-size:10px">${esc(t.taskMode)}</span></div>
           <div class="small" style="margin-top:2px">Cycle ${t.cycle} (#${t.orderIndex}/${t.totalInQueue})</div>
@@ -1362,31 +1362,31 @@ function renderClasses() {
       || String(b.id).localeCompare(String(a.id));
   });
 
-  document.getElementById('classTable').innerHTML = arr.length ? `<div class="tablewrap"><table>
+  document.getElementById('classTable').innerHTML = arr.length ? `<div class="tablewrap"><table class="compact-table">
     <thead><tr><th>Subject, Chapter &amp; Actions</th><th>Lecture / Topic</th><th>Date &amp; Info</th></tr></thead>
     <tbody>${arr.map(c => {
       const linkedPrac = (db.practice || []).filter(p => p.classId === c.id);
       const pracChips = linkedPrac.length
-        ? `<div class="row" style="gap:4px;margin-top:4px">${linkedPrac.map(p => `<span class="tag" style="font-size:10px;padding:1px 5px">${esc(p.source === 'Class Question' ? 'Class Q' : p.source)} ${p.correct}/${p.attempted}</span>`).join('')}</div>`
+        ? `<div class="row" style="gap:3px;margin-top:4px;flex-wrap:wrap">${linkedPrac.map(p => `<span class="tag" style="font-size:9.5px;padding:1px 5px">${esc(p.source === 'Class Question' ? 'Class Q' : p.source)} ${p.correct}/${p.attempted}</span>`).join('')}</div>`
         : '';
       return `
       <tr>
-        <td style="min-width:165px">
+        <td style="width:43%">
           <b>${esc(c.chapter)}</b>
           <div class="small">${esc(c.subject)}</div>
-          <div class="row" style="flex-wrap:nowrap;gap:4px;margin-top:5px">
-            <button type="button" class="sm" style="padding:3px 7px;font-size:10.5px" onclick="openEditClassModal('${c.id}')">✎ Edit</button>
-            <button type="button" class="sm" style="padding:3px 6px;font-size:10.5px" onclick="toggleClassStatus('${c.id}')">${c.status === 'completed' ? 'Pending' : 'Done'}</button>
-            <button type="button" class="sm danger" style="padding:3px 6px;font-size:10.5px" onclick="deleteClassEntry('${c.id}')">✕</button>
+          <div class="row" style="flex-wrap:wrap;gap:3px;margin-top:5px">
+            <button type="button" class="sm" style="padding:3px 6px;font-size:10px" onclick="openEditClassModal('${c.id}')">✎ Edit</button>
+            <button type="button" class="sm" style="padding:3px 5px;font-size:10px" onclick="toggleClassStatus('${c.id}')">${c.status === 'completed' ? 'Pending' : 'Done'}</button>
+            <button type="button" class="sm danger" style="padding:3px 5px;font-size:10px" onclick="deleteClassEntry('${c.id}')">✕</button>
           </div>
         </td>
-        <td>${c.lecture ? '<b>Lec ' + esc(c.lecture) + '</b> · ' : ''}${esc(c.topic)}${pracChips}</td>
-        <td style="white-space:nowrap">
+        <td style="width:32%">${c.lecture ? '<b>Lec ' + esc(c.lecture) + '</b> · ' : ''}${esc(c.topic)}${pracChips}</td>
+        <td style="width:25%">
           <div><b>${esc(c.date)}</b></div>
           <div class="small">${esc(c.duration || '—')}</div>
-          <div class="row" style="gap:3px;margin-top:3px">
-            <span class="tag ${c.sourceType === 'imported' ? 'blue' : 'purple'}" style="font-size:9.5px;padding:1px 5px">${c.sourceType === 'imported' ? 'Old' : 'Manual'}</span>
-            <span class="tag ${c.status === 'pending' ? 'due' : ''}" style="font-size:9.5px;padding:1px 5px">${esc(c.status)}</span>
+          <div class="row" style="gap:3px;margin-top:3px;flex-wrap:wrap">
+            <span class="tag ${c.sourceType === 'imported' ? 'blue' : 'purple'}" style="font-size:9px;padding:1px 4px">${c.sourceType === 'imported' ? 'Old' : 'Manual'}</span>
+            <span class="tag ${c.status === 'pending' ? 'due' : ''}" style="font-size:9px;padding:1px 4px">${esc(c.status)}</span>
           </div>
         </td>
       </tr>`;

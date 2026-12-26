@@ -346,12 +346,38 @@ input:focus,select:focus,textarea:focus{
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 .tablewrap{overflow:auto;max-height:560px;border:1px solid var(--line);border-radius:14px}
 table{border-collapse:collapse;width:100%;min-width:580px}
+table.compact-table{min-width:0;width:100%;table-layout:auto}
 th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
 th{
   position:sticky;top:0;background:var(--surface3);color:var(--muted);
   font-size:11px;text-transform:uppercase;letter-spacing:.5px;z-index:1
 }
 td{font-size:13px}
+@media(max-width:640px){
+  table.compact-table{min-width:0 !important}
+  table.compact-table th,table.compact-table td{padding:7px 6px;font-size:11.5px;overflow-wrap:break-word}
+  table.compact-table th{font-size:9.5px;letter-spacing:.25px}
+  table.compact-table .tag{font-size:9.5px;padding:2px 5px;overflow-wrap:normal;word-break:normal;white-space:normal;line-height:1.2;text-align:center}
+  table.compact-table select{max-width:100%;min-width:0}
+}
+.backup-reminder-banner{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+  margin:2px 0 10px;padding:9px 12px;border-radius:13px;
+  border:1px solid color-mix(in srgb,var(--orange) 42%,var(--line));
+  background:color-mix(in srgb,var(--orange) 12%,var(--surface));
+  font-size:12px
+}
+.backup-snap-row{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+  padding:7px 0;border-bottom:1px solid var(--line);font-size:11.5px
+}
+.backup-snap-row:last-child{border-bottom:0}
+.fb-rules-box{
+  margin-top:6px;padding:8px 10px;border-radius:9px;
+  background:var(--surface);border:1px solid var(--line);
+  font-family:var(--font-mono);font-size:10.5px;line-height:1.4;
+  white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text)
+}
 .tag{
   display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:7px;
   background:color-mix(in srgb,var(--primary) 15%,var(--surface));

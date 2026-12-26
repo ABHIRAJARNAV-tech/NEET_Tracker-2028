@@ -175,23 +175,28 @@ function renderMockTests() {
   }
 
   if (tableEl) {
-    tableEl.innerHTML = list.length ? `<div class="tablewrap"><table>
-      <thead><tr><th>Mock Test &amp; Actions</th><th>Score</th><th>Gap</th><th>Subjects</th><th>Notes</th></tr></thead>
+    tableEl.innerHTML = list.length ? `<div class="tablewrap"><table class="compact-table">
+      <thead><tr><th>Mock Test &amp; Actions</th><th>Score / Gap</th><th>Subjects &amp; Notes</th></tr></thead>
       <tbody>${list.slice().reverse().map(m => {
         const diff = m.total - (m.target || 660);
         return `<tr>
-          <td style="min-width:155px">
+          <td style="width:42%">
             <b>${esc(m.name)}</b>
             <div class="small">${esc(m.date)}</div>
-            <div class="row" style="gap:5px;margin-top:5px;flex-wrap:nowrap">
-              <button type="button" class="sm" style="padding:3px 8px;font-size:11px" onclick="openEditMockModal('${m.id}')">✎ Edit</button>
-              <button type="button" class="sm danger" style="padding:3px 7px;font-size:11px" onclick="deleteMockTest('${m.id}')">✕</button>
+            <div class="row" style="gap:4px;margin-top:5px;flex-wrap:wrap">
+              <button type="button" class="sm" style="padding:3px 7px;font-size:10.5px" onclick="openEditMockModal('${m.id}')">✎ Edit</button>
+              <button type="button" class="sm danger" style="padding:3px 6px;font-size:10.5px" onclick="deleteMockTest('${m.id}')">✕</button>
             </div>
           </td>
-          <td style="white-space:nowrap"><span class="tag">${m.total} / 720</span><div class="small">Target ${m.target || 660}</div></td>
-          <td><span class="tag ${diff >= 0 ? '' : 'late'}">${diff >= 0 ? '+' + diff : diff}</span></td>
-          <td class="small" style="white-space:nowrap">B:${m.bot} · Z:${m.zoo}<br>C:${m.chem} · P:${m.phy}</td>
-          <td>${esc(m.notes || '—')}</td>
+          <td style="width:28%">
+            <span class="tag">${m.total}/720</span>
+            <div class="small" style="margin-top:2px">T:${m.target || 660}</div>
+            <div style="margin-top:3px"><span class="tag ${diff >= 0 ? '' : 'late'}">${diff >= 0 ? '+' + diff : diff}</span></div>
+          </td>
+          <td style="width:30%">
+            <div class="small">B:${m.bot} · Z:${m.zoo}<br>C:${m.chem} · P:${m.phy}</div>
+            ${m.notes ? `<div class="small" style="margin-top:3px;color:var(--muted)">${esc(m.notes)}</div>` : ''}
+          </td>
         </tr>`;
       }).join('')}</tbody></table></div>` : '<div class="empty">No mock tests recorded yet.</div>';
   }
@@ -339,24 +344,29 @@ function renderPractice() {
     </div>
   ` : '';
 
-  document.getElementById('practiceTable').innerHTML = summaryHtml + (filtered.length ? `<div class="tablewrap"><table>
-    <thead><tr><th>Subject / Chapter &amp; Actions</th><th>Score</th><th>Source</th><th>Date</th><th>Notes</th></tr></thead>
+  document.getElementById('practiceTable').innerHTML = summaryHtml + (filtered.length ? `<div class="tablewrap"><table class="compact-table">
+    <thead><tr><th>Chapter &amp; Actions</th><th>Score / Source</th><th>Date &amp; Notes</th></tr></thead>
     <tbody>${filtered.slice().reverse().map(p => {
       const pct = p.attempted ? Math.round((p.correct / p.attempted) * 100) : 0;
       return `
       <tr>
-        <td style="min-width:165px">
+        <td style="width:42%">
           <b>${esc(p.chapter)}</b>
           <div class="small">${esc(p.subject)}</div>
-          <div class="row" style="gap:5px;margin-top:5px;flex-wrap:nowrap">
-            <button type="button" class="sm" style="padding:3px 8px;font-size:11px" onclick="openEditPracticeModal('${esc(p.id)}')">✎ Edit</button>
-            <button type="button" class="sm danger" style="padding:3px 7px;font-size:11px" onclick="deletePractice('${esc(p.id)}')" title="Delete practice entry">✕</button>
+          <div class="row" style="gap:4px;margin-top:5px;flex-wrap:wrap">
+            <button type="button" class="sm" style="padding:3px 7px;font-size:10.5px" onclick="openEditPracticeModal('${esc(p.id)}')">✎ Edit</button>
+            <button type="button" class="sm danger" style="padding:3px 6px;font-size:10.5px" onclick="deletePractice('${esc(p.id)}')" title="Delete practice entry">✕</button>
           </div>
         </td>
-        <td style="white-space:nowrap"><b>${p.correct}/${p.attempted}</b><div class="small">${pct}% acc.</div></td>
-        <td><span class="tag">${esc(p.source)}</span></td>
-        <td style="white-space:nowrap">${esc(p.date)}</td>
-        <td>${esc(p.notes || '—')}</td>
+        <td style="width:28%">
+          <b>${p.correct}/${p.attempted}</b>
+          <div class="small">${pct}% acc.</div>
+          <div style="margin-top:3px"><span class="tag">${esc(p.source === 'Class Question' ? 'Class Q' : p.source)}</span></div>
+        </td>
+        <td style="width:30%">
+          <div><b>${esc(p.date)}</b></div>
+          ${p.notes ? `<div class="small" style="margin-top:2px;color:var(--muted)">${esc(p.notes)}</div>` : ''}
+        </td>
       </tr>`;
     }).join('')}</tbody></table></div>` : `<div class="empty">${all.length ? 'No practice logs match the selected filters.' : 'No practice sessions logged yet.'}</div>`);
 }
@@ -409,29 +419,29 @@ function renderMistakeVault() {
   const arr = (db.mistakeVault || []).filter(m => (!fc || m.category === fc) && (!fs || m.status === fs));
   const el = document.getElementById('mistakeVaultTable');
   if (!el) return;
-  el.innerHTML = arr.length ? `<div class="tablewrap"><table>
-    <thead><tr><th>Chapter &amp; Actions</th><th>Mistake / Takeaway</th><th>Error Type</th><th>Review</th></tr></thead>
+  el.innerHTML = arr.length ? `<div class="tablewrap"><table class="compact-table">
+    <thead><tr><th>Chapter &amp; Actions</th><th>Mistake / Fix</th><th>Type &amp; Review</th></tr></thead>
     <tbody>${arr.slice().reverse().map(m => {
       const due = m.status === 'open' && m.nextReview && m.nextReview <= ds;
       return `
       <tr>
-        <td style="min-width:165px">
+        <td style="width:38%">
           <b>${esc(m.chapter)}</b>
           <div class="small">${esc(m.subject)} · ${esc(m.date)}</div>
-          <div class="row" style="gap:4px;margin-top:5px;flex-wrap:wrap">
-            <button type="button" class="sm" style="padding:3px 7px;font-size:10.5px" onclick="toggleMistakeStatus('${m.id}')">${m.status === 'open' ? '✓ Master' : 'Reopen'}</button>
+          <div class="row" style="gap:3px;margin-top:5px;flex-wrap:wrap">
+            <button type="button" class="sm" style="padding:3px 6px;font-size:10px" onclick="toggleMistakeStatus('${m.id}')">${m.status === 'open' ? '✓ Master' : 'Reopen'}</button>
             ${m.status === 'open' ? `
-              <button type="button" class="sm" style="padding:3px 6px;font-size:10px" onclick="scheduleMistakeReview('${m.id}',3)">+3d</button>
-              <button type="button" class="sm" style="padding:3px 6px;font-size:10px" onclick="scheduleMistakeReview('${m.id}',7)">+7d</button>
-              <button type="button" class="sm" style="padding:3px 6px;font-size:10px" onclick="scheduleMistakeReview('${m.id}',14)">+14d</button>
+              <button type="button" class="sm" style="padding:3px 5px;font-size:9.5px" onclick="scheduleMistakeReview('${m.id}',3)">+3d</button>
+              <button type="button" class="sm" style="padding:3px 5px;font-size:9.5px" onclick="scheduleMistakeReview('${m.id}',7)">+7d</button>
+              <button type="button" class="sm" style="padding:3px 5px;font-size:9.5px" onclick="scheduleMistakeReview('${m.id}',14)">+14d</button>
             ` : ''}
-            <button type="button" class="sm danger" style="padding:3px 6px;font-size:10.5px" onclick="deleteMistake('${m.id}')">✕</button>
+            <button type="button" class="sm danger" style="padding:3px 5px;font-size:10px" onclick="deleteMistake('${m.id}')">✕</button>
           </div>
         </td>
-        <td><div>${esc(m.question)}</div><div class="small" style="margin-top:3px;color:var(--primary)"><b>Fix:</b> ${esc(m.fix)}</div></td>
-        <td><span class="tag due">${esc(m.category)}</span></td>
-        <td style="white-space:nowrap">
-          <span class="tag ${m.status === 'open' ? (due ? 'late' : 'blue') : ''}">${m.status === 'open' ? (due ? 'Due Now' : (m.nextReview || 'Needs Review')) : 'Mastered'}</span>
+        <td style="width:34%"><div>${esc(m.question)}</div><div class="small" style="margin-top:3px;color:var(--primary)"><b>Fix:</b> ${esc(m.fix)}</div></td>
+        <td style="width:28%">
+          <span class="tag due">${esc(m.category)}</span>
+          <div style="margin-top:4px"><span class="tag ${m.status === 'open' ? (due ? 'late' : 'blue') : ''}" style="white-space:nowrap">${m.status === 'open' ? (due ? 'Due Now' : (m.nextReview || 'Review')) : 'Mastered'}</span></div>
         </td>
       </tr>`;
     }).join('')}</tbody></table></div>` : '<div class="empty">No mistakes logged in the vault yet.</div>';

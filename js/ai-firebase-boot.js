@@ -460,7 +460,53 @@ function handleWidgetRescheduleAction() {
   showToast('⚡ Smart-shifted backlog targets by +3 days');
 }
 
-// ── 16. BACKUP, RESTORE & CSV IMPORT/EXPORT ──
+// ── 16. BACKUP, AUTO JSON EXPORT, LOCAL SNAPSHOTS & CSV IMPORT/EXPORT ──
+const AUTO_BACKUP_SNAPS_KEY = 'neet_auto_backups_v1';
+const AUTO_BACKUP_FREQ_KEY = 'neet_auto_backup_days_v1';
+const LAST_JSON_EXPORT_TS_KEY = 'neet_last_json_export_ts_v1';
+const AUTO_EXPORT_ATTEMPT_DAY_KEY = 'neet_auto_export_attempt_day_v1';
+const BACKUP_BANNER_DISMISS_DAY_KEY = 'neet_backup_banner_dismiss_day_v1';
+const MAX_LOCAL_BACKUPS = 5;
+
+function getAutoBackupFreq() {
+  const raw = localStorage.getItem(AUTO_BACKUP_FREQ_KEY);
+  if (raw === null || raw === '') return 7;
+  const n = Number(raw);
+  return [0, 1, 3, 7].includes(n) ? n : 7;
+}
+function setAutoBackupFreq(val) {
+  const n = Number(val);
+  const safe = [0, 1, 3, 7].includes(n) ? n : 7;
+  try { localStorage.setItem(AUTO_BACKUP_FREQ_KEY, String(safe)); } catch (e) {}
+  renderAutoBackupUI();
+  showToast(safe === 0 ? 'Auto JSON export turned off' : `✓ Auto JSON export set to every ${safe} day(s)`);
+}
+function getLocalBackupSnapshots() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(AUTO_BACKUP_SNAPS_KEY) || '[]');
+    return Array.isArray(raw) ? raw : [];
+  } catch (e) {
+    return [];
+  }
+}
+function persistLocalBackupSnapshots(snaps) {
+  let list = snaps.slice(0, MAX_LOCAL_BACKUPS);
+  while (list.length > 0) {
+    try {
+      localStorage.setItem(AUTO_BACKUP_SNAPS_KEY, JSON.stringify(list));
+      return true;
+    } catch (e) {
+      list = list.slice(0, -1);
+    }
+  }
+  return false;
+}
+function hasRealTrackerData() {
+  return (db?.classes?.length || 0) > 0
+    || (db?.practice?.length || 0) > 0
+    || (db?.mockTests?.length || 0) > 0
+    || Object.keys(db?.chapterTracker || {}).length > 0;
+}
 function buildFullBackupPayload() {
   return {
     ...db,
@@ -469,27 +515,167 @@ function buildFullBackupPayload() {
     version: 'neet-nebula-os-v4'
   };
 }
-
-function exportJSON() {
+function saveAutoLocalSnapshot(reason = 'daily', force = false) {
+  if (!hasRealTrackerData() && !force) return null;
+  const ds = today();
+  const snaps = getLocalBackupSnapshots();
+  if (!force && snaps.some(s => s.date === ds)) return snaps.find(s => s.date === ds) || null;
+  const json = JSON.stringify(buildFullBackupPayload());
+  const snap = {
+    id: `snap-${Date.now()}`,
+    date: ds,
+    ts: Date.now(),
+    reason,
+    sizeKB: Math.max(1, Math.round(json.length / 1024)),
+    json
+  };
+  const next = [snap, ...snaps.filter(s => s.id !== snap.id)];
+  if (!persistLocalBackupSnapshots(next)) {
+    if (force) showToast('Browser storage full — download a JSON file instead.', true);
+    return null;
+  }
+  renderAutoBackupUI();
+  if (force) showToast(`✓ Saved local snapshot (${snap.sizeKB} KB)`);
+  return snap;
+}
+function downloadJsonText(payload, filename) {
+  const blob = new Blob([payload], { type: 'application/json;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.style.display = 'none';
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { try { document.body.removeChild(a); } catch (e) {} URL.revokeObjectURL(url); }, 450);
+}
+function exportJSON(isAuto = false) {
   try {
     const payload = JSON.stringify(buildFullBackupPayload(), null, 2);
-    const rawBox = document.getElementById('rawJsonArea');
-    if (rawBox) rawBox.value = payload;
-
-    const blob = new Blob([payload], { type: 'application/json;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.style.display = 'none';
-    a.href = url;
-    a.download = `neet_nebula_os_backup_${today()}.json`;
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 400);
-    document.getElementById('backupStatusMsg').textContent = `✓ Backup file downloaded (${Math.round(payload.length / 1024)} KB).`;
-    showToast('✓ JSON backup downloaded');
+    if (!isAuto) {
+      const rawBox = document.getElementById('rawJsonArea');
+      if (rawBox) rawBox.value = payload;
+    }
+    const filename = isAuto
+      ? `neet_nebula_os_auto_backup_${today()}.json`
+      : `neet_nebula_os_backup_${today()}.json`;
+    downloadJsonText(payload, filename);
+    try { localStorage.setItem(LAST_JSON_EXPORT_TS_KEY, String(Date.now())); } catch (e) {}
+    saveAutoLocalSnapshot(isAuto ? 'auto-export' : 'manual', false);
+    const msgEl = document.getElementById('backupStatusMsg');
+    if (msgEl) {
+      msgEl.textContent = isAuto
+        ? `✓ Auto JSON backup exported (${Math.round(payload.length / 1024)} KB).`
+        : `✓ Backup file downloaded (${Math.round(payload.length / 1024)} KB).`;
+    }
+    renderAutoBackupUI();
+    showToast(isAuto ? '💾 Auto JSON backup downloaded' : '✓ JSON backup downloaded');
+    return true;
   } catch (err) {
-    showToast('Use "Copy Backup JSON" below.', true);
+    if (!isAuto) showToast('Use "Copy Backup JSON" below.', true);
+    return false;
   }
+}
+function downloadAutoBackupSnapshot(id) {
+  const s = getLocalBackupSnapshots().find(x => x.id === id);
+  if (!s) return showToast('Snapshot not found.', true);
+  downloadJsonText(s.json, `neet_nebula_os_snapshot_${s.date}.json`);
+  try { localStorage.setItem(LAST_JSON_EXPORT_TS_KEY, String(Date.now())); } catch (e) {}
+  renderAutoBackupUI();
+  showToast(`✓ Downloaded snapshot (${s.date})`);
+}
+function restoreAutoBackupSnapshot(id) {
+  const s = getLocalBackupSnapshots().find(x => x.id === id);
+  if (!s) return showToast('Snapshot not found.', true);
+  openConfirmModal(
+    'Restore Local Snapshot',
+    `Restore data from ${s.date} (${s.sizeKB} KB)? Your current state will be saved as a safety snapshot first.`,
+    () => {
+      try {
+        saveAutoLocalSnapshot('pre-restore', true);
+        applyRestoredObject(JSON.parse(s.json));
+        const msgEl = document.getElementById('backupStatusMsg');
+        if (msgEl) msgEl.textContent = `✓ Restored snapshot from ${s.date}!`;
+        showToast(`✓ Restored backup from ${s.date}`);
+      } catch (err) {
+        showToast('Snapshot restore failed: ' + err.message, true);
+      }
+    },
+    'Restore Snapshot',
+    false
+  );
+}
+function deleteAutoBackupSnapshot(id) {
+  const next = getLocalBackupSnapshots().filter(x => x.id !== id);
+  persistLocalBackupSnapshots(next);
+  renderAutoBackupUI();
+}
+function dismissBackupBanner() {
+  try { localStorage.setItem(BACKUP_BANNER_DISMISS_DAY_KEY, today()); } catch (e) {}
+  renderAutoBackupUI();
+}
+function isJsonBackupOverdue() {
+  const freq = getAutoBackupFreq();
+  if (freq <= 0 || !hasRealTrackerData()) return false;
+  const lastTs = Number(localStorage.getItem(LAST_JSON_EXPORT_TS_KEY) || 0);
+  return !lastTs || (Date.now() - lastTs >= freq * 86400000);
+}
+function renderAutoBackupUI() {
+  const freq = getAutoBackupFreq();
+  const sel = document.getElementById('autoBackupFreqSel');
+  if (sel) sel.value = String(freq);
+  const lastTs = Number(localStorage.getItem(LAST_JSON_EXPORT_TS_KEY) || 0);
+  const snaps = getLocalBackupSnapshots();
+  const metaEl = document.getElementById('autoBackupMeta');
+  if (metaEl) {
+    const lastStr = lastTs ? new Date(lastTs).toLocaleDateString([], { month: 'short', day: 'numeric' }) : 'Never';
+    const nextStr = freq === 0
+      ? 'Auto-export off'
+      : lastTs
+        ? `Next auto: ${new Date(lastTs + freq * 86400000).toLocaleDateString([], { month: 'short', day: 'numeric' })}`
+        : 'Due on next load';
+    metaEl.textContent = `Last JSON file: ${lastStr} · ${nextStr} · ${snaps.length}/${MAX_LOCAL_BACKUPS} local snapshot(s)`;
+  }
+  const listEl = document.getElementById('autoBackupList');
+  if (listEl) {
+    listEl.innerHTML = snaps.length
+      ? snaps.map(s => {
+          const tStr = new Date(s.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          return `<div class="backup-snap-row">
+            <div><b>${esc(s.date)}</b> <span class="small">· ${esc(tStr)} · ${s.sizeKB} KB · ${esc(s.reason)}</span></div>
+            <div class="row" style="gap:4px;flex-wrap:nowrap">
+              <button type="button" class="sm" style="padding:3px 7px;font-size:10.5px" onclick="downloadAutoBackupSnapshot('${esc(s.id)}')">⬇</button>
+              <button type="button" class="sm primary" style="padding:3px 7px;font-size:10.5px" onclick="restoreAutoBackupSnapshot('${esc(s.id)}')">↺ Restore</button>
+              <button type="button" class="sm danger" style="padding:3px 6px;font-size:10.5px" onclick="deleteAutoBackupSnapshot('${esc(s.id)}')">✕</button>
+            </div>
+          </div>`;
+        }).join('')
+      : '<div class="small" style="padding:6px 0">No local snapshots yet — one saves automatically each day.</div>';
+  }
+  const banner = document.getElementById('homeBackupBanner');
+  if (banner) {
+    const dismissed = localStorage.getItem(BACKUP_BANNER_DISMISS_DAY_KEY) === today();
+    const show = isJsonBackupOverdue() && !dismissed;
+    banner.style.display = show ? 'flex' : 'none';
+    if (show) {
+      const daysAgo = lastTs ? Math.floor((Date.now() - lastTs) / 86400000) : null;
+      const txt = banner.querySelector('#homeBackupBannerText');
+      if (txt) {
+        txt.innerHTML = daysAgo === null
+          ? '<b>Backup reminder:</b> Download a JSON backup of your NEET logs.'
+          : `<b>Backup due:</b> Last JSON export was <b>${daysAgo}d ago</b>.`;
+      }
+    }
+  }
+}
+function maybeRunAutoBackupOnBoot() {
+  if (window.__NEET_TEST_MODE) return;
+  saveAutoLocalSnapshot('daily', false);
+  if (isJsonBackupOverdue() && localStorage.getItem(AUTO_EXPORT_ATTEMPT_DAY_KEY) !== today()) {
+    try { localStorage.setItem(AUTO_EXPORT_ATTEMPT_DAY_KEY, today()); } catch (e) {}
+    exportJSON(true);
+  }
+  renderAutoBackupUI();
 }
 
 function populateRawJsonArea() {
@@ -665,7 +851,14 @@ const FB_CFG_KEY = 'neet_tracker_fb_cfg_v1';
 let fbConfig = {
   enabled: true,
   url: 'https://neet-tracker-2028-default-rtdb.asia-southeast1.firebasedatabase.app',
-  node: 'neet_os_state'
+  node: 'neet_os_state',
+  apiKey: '',
+  authEmail: '',
+  authUid: '',
+  authToken: '',
+  idToken: '',
+  refreshToken: '',
+  idTokenExp: 0
 };
 try {
   const savedFb = localStorage.getItem(FB_CFG_KEY);
@@ -681,6 +874,28 @@ let fbLastPushedTs = 0;
 let fbSyncInFlight = false;
 let fbQueuedWhileInFlight = false;
 
+function saveFbConfig() {
+  try { localStorage.setItem(FB_CFG_KEY, JSON.stringify(fbConfig)); } catch (e) {}
+}
+function fbAuthToken() {
+  return (fbConfig.idToken || fbConfig.authToken || '').trim();
+}
+function isFbAuthProtected() {
+  return Boolean(fbAuthToken());
+}
+function fbRulesSnippet() {
+  const uid = (fbConfig.authUid || '').trim();
+  const node = String(fbConfig.node || 'neet_os_state').trim().replace(/^\/+|\/+$/g, '') || 'neet_os_state';
+  const cond = uid ? `auth != null && auth.uid === '${uid}'` : 'auth != null';
+  return JSON.stringify({
+    rules: {
+      [node]: {
+        '.read': cond,
+        '.write': cond
+      }
+    }
+  }, null, 2);
+}
 function rtdbSafeKey(k) {
   return String(k)
     .replace(/%/g, '%25')
@@ -707,18 +922,25 @@ function rtdbTransformKeys(val, encode = true) {
   return out;
 }
 
+function formatFbHttpError(status) {
+  if (status === 401 || status === 403) return 'Auth required — sign in in Settings';
+  return `HTTP ${status}`;
+}
+
 function setCloudStatusUI(state, msg) {
   const pill = document.getElementById('cloudSyncPill');
   const badge = document.getElementById('settingsCloudBadge');
   const detail = document.getElementById('settingsCloudLastSync');
   const label = state === 'synced'
-    ? '🔥 RTDB: Live'
+    ? (isFbAuthProtected() ? '🔒 RTDB: Live' : '🔥 RTDB: Live')
     : state === 'connecting'
       ? '🔥 RTDB: Syncing'
       : state === 'disabled'
         ? 'RTDB: Paused'
-        : 'RTDB: Local-Safe';
-  const cls = `tag ${state === 'synced' ? '' : state === 'offline' ? 'due' : 'blue'}`;
+        : state === 'auth'
+          ? '🔒 RTDB: Sign In'
+          : 'RTDB: Local-Safe';
+  const cls = `tag ${state === 'synced' ? '' : (state === 'offline' || state === 'auth') ? 'due' : 'blue'}`;
   if (pill) { pill.textContent = label; pill.className = cls; pill.title = msg || label; }
   if (badge) { badge.textContent = msg || label; badge.className = cls; }
   if (detail) {
@@ -732,15 +954,131 @@ function syncFirebaseSettingsUI() {
   const en = document.getElementById('fbSyncEnabled');
   const ur = document.getElementById('fbDbUrl');
   const nd = document.getElementById('fbSyncNode');
+  const ak = document.getElementById('fbApiKey');
+  const em = document.getElementById('fbAuthEmail');
+  const tk = document.getElementById('fbAuthToken');
+  const st = document.getElementById('fbAuthStatus');
+  const rb = document.getElementById('fbRulesSnippet');
+  const so = document.getElementById('fbSignOutBtn');
   if (en) en.checked = !!fbConfig.enabled;
   if (ur) ur.value = fbConfig.url || '';
   if (nd) nd.value = fbConfig.node || 'neet_os_state';
+  if (ak && !ak.value) ak.value = fbConfig.apiKey || '';
+  if (em && !em.value) em.value = fbConfig.authEmail || '';
+  if (tk) tk.value = fbConfig.authToken || '';
+  if (st) {
+    if (fbConfig.idToken && fbConfig.authEmail) {
+      st.textContent = `🔒 Signed in as ${fbConfig.authEmail}`;
+      st.className = 'tag';
+    } else if (fbConfig.authToken) {
+      st.textContent = '🔒 Token / DB secret active';
+      st.className = 'tag';
+    } else {
+      st.textContent = '⚠ No auth set (public rules risk)';
+      st.className = 'tag due';
+    }
+  }
+  if (so) so.style.display = (fbConfig.idToken || fbConfig.authToken) ? 'inline-flex' : 'none';
+  if (rb) rb.textContent = fbRulesSnippet();
+  if (typeof renderAutoBackupUI === 'function') renderAutoBackupUI();
 }
 
 function fbEndpoint() {
   const base = String(fbConfig.url || '').trim().replace(/\/+$/, '');
   const node = String(fbConfig.node || 'neet_os_state').trim().replace(/^\/+|\/+$/g, '');
-  return base && node ? `${base}/${node}.json` : '';
+  if (!base || !node) return '';
+  const tok = fbAuthToken();
+  return tok ? `${base}/${node}.json?auth=${encodeURIComponent(tok)}` : `${base}/${node}.json`;
+}
+
+async function refreshFirebaseIdTokenIfNeeded() {
+  if (!fbConfig.refreshToken || !fbConfig.apiKey) return fbEndpoint();
+  if (fbConfig.idToken && fbConfig.idTokenExp && Date.now() < fbConfig.idTokenExp - 120000) {
+    return fbEndpoint();
+  }
+  try {
+    const res = await fetch(`https://securetoken.googleapis.com/v1/token?key=${encodeURIComponent(fbConfig.apiKey)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(fbConfig.refreshToken)}`
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    if (data && data.id_token) {
+      fbConfig.idToken = data.id_token;
+      fbConfig.refreshToken = data.refresh_token || fbConfig.refreshToken;
+      fbConfig.authUid = data.user_id || fbConfig.authUid;
+      fbConfig.idTokenExp = Date.now() + ((Number(data.expires_in) || 3600) * 1000);
+      saveFbConfig();
+      syncFirebaseSettingsUI();
+    }
+  } catch (e) {}
+  return fbEndpoint();
+}
+
+async function signInFirebaseAuth() {
+  const apiKey = (document.getElementById('fbApiKey')?.value || '').trim();
+  const email = (document.getElementById('fbAuthEmail')?.value || '').trim();
+  const passEl = document.getElementById('fbAuthPassword');
+  const password = passEl ? passEl.value : '';
+  if (!apiKey || !email || !password) {
+    return showToast('Enter Web API Key, Email, and Password.', true);
+  }
+  try {
+    setCloudStatusUI('connecting', 'Signing in to Firebase Auth...');
+    const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(apiKey)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password, returnSecureToken: true })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.idToken) {
+      throw new Error(data?.error?.message || `HTTP ${res.status}`);
+    }
+    fbConfig.apiKey = apiKey;
+    fbConfig.authEmail = data.email || email;
+    fbConfig.authUid = data.localId || '';
+    fbConfig.idToken = data.idToken;
+    fbConfig.refreshToken = data.refreshToken || '';
+    fbConfig.idTokenExp = Date.now() + ((Number(data.expiresIn) || 3600) * 1000);
+    if (passEl) passEl.value = '';
+    saveFbConfig();
+    syncFirebaseSettingsUI();
+    startFirebaseSync();
+    showToast(`🔒 Signed in as ${fbConfig.authEmail}`);
+  } catch (err) {
+    setCloudStatusUI('auth', `Sign-in failed (${err.message})`);
+    showToast('Firebase sign-in failed: ' + err.message, true);
+  }
+}
+
+function signOutFirebaseAuth() {
+  fbConfig.idToken = '';
+  fbConfig.refreshToken = '';
+  fbConfig.idTokenExp = 0;
+  fbConfig.authUid = '';
+  fbConfig.authToken = '';
+  saveFbConfig();
+  const tk = document.getElementById('fbAuthToken');
+  if (tk) tk.value = '';
+  syncFirebaseSettingsUI();
+  startFirebaseSync();
+  showToast('Signed out of Firebase Auth');
+}
+
+function copyFirebaseRulesSnippet() {
+  const txt = fbRulesSnippet();
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).catch(() => {});
+  } else {
+    const ta = document.createElement('textarea');
+    ta.value = txt;
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(ta);
+  }
+  showToast('✓ Copied Firebase RTDB rules JSON');
 }
 
 async function putDbToFirebase(ep) {
@@ -752,7 +1090,11 @@ async function putDbToFirebase(ep) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(safePayload)
   });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  if (!res.ok) {
+    const err = new Error(formatFbHttpError(res.status));
+    err.status = res.status;
+    throw err;
+  }
   fbPendingPush = false;
   fbLastPushedTs = Math.max(fbLastPushedTs, pushTs);
   fbLastSyncTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -795,8 +1137,7 @@ function flushFirebaseKeepalive() {
 
 function pushToFirebaseCloud(immediate = false) {
   if (!fbConfig.enabled || fbApplyingCloud) return;
-  const ep = fbEndpoint();
-  if (!ep) return;
+  if (!fbEndpoint()) return;
   fbPendingPush = true;
   clearTimeout(fbPushTimer);
   setCloudStatusUI('connecting', 'Syncing to Firebase RTDB...');
@@ -808,9 +1149,11 @@ function pushToFirebaseCloud(immediate = false) {
     fbSyncInFlight = true;
     fbQueuedWhileInFlight = false;
     try {
+      const ep = await refreshFirebaseIdTokenIfNeeded();
       await putDbToFirebase(ep);
     } catch (err) {
-      setCloudStatusUI('offline', `Offline (${err.message})`);
+      const isAuthErr = err && (err.status === 401 || err.status === 403);
+      setCloudStatusUI(isAuthErr ? 'auth' : 'offline', isAuthErr ? err.message : `Offline (${err.message})`);
     } finally {
       fbSyncInFlight = false;
       if (fbQueuedWhileInFlight) {
@@ -830,25 +1173,30 @@ document.addEventListener('visibilitychange', () => {
 });
 
 async function manualCloudPush() {
-  const ep = fbEndpoint();
+  const ep = await refreshFirebaseIdTokenIfNeeded();
   if (!ep) return showToast('Enter Firebase Database URL & Sync Node first.', true);
   try {
     setCloudStatusUI('connecting', 'Pushing to Firebase RTDB...');
     await putDbToFirebase(ep);
     showToast('✓ Pushed local state to Firebase RTDB');
   } catch (err) {
-    setCloudStatusUI('offline', `Offline (${err.message})`);
+    const isAuthErr = err && (err.status === 401 || err.status === 403);
+    setCloudStatusUI(isAuthErr ? 'auth' : 'offline', isAuthErr ? err.message : `Offline (${err.message})`);
     showToast('Cloud push failed: ' + err.message, true);
   }
 }
 
 async function manualCloudPull() {
-  const ep = fbEndpoint();
+  const ep = await refreshFirebaseIdTokenIfNeeded();
   if (!ep) return showToast('Enter Firebase Database URL & Sync Node first.', true);
   try {
     setCloudStatusUI('connecting', 'Pulling from Firebase RTDB...');
     const res = await fetch(ep, { cache: 'no-store' });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) {
+      const err = new Error(formatFbHttpError(res.status));
+      err.status = res.status;
+      throw err;
+    }
     const rawCloud = await res.json();
     const cloudData = rawCloud ? rtdbTransformKeys(rawCloud, false) : null;
     if (!cloudData || typeof cloudData !== 'object') return showToast('No cloud snapshot found yet.', true);
@@ -864,18 +1212,24 @@ async function manualCloudPull() {
     showToast('✓ Synced latest data from Firebase RTDB');
   } catch (err) {
     fbApplyingCloud = false;
-    setCloudStatusUI('offline', `Offline (${err.message})`);
+    const isAuthErr = err && (err.status === 401 || err.status === 403);
+    setCloudStatusUI(isAuthErr ? 'auth' : 'offline', isAuthErr ? err.message : `Offline (${err.message})`);
     showToast('Cloud pull failed: ' + err.message, true);
   }
 }
 
 function saveFirebaseConfigFromUI() {
   fbConfig = {
+    ...fbConfig,
     enabled: Boolean(document.getElementById('fbSyncEnabled')?.checked),
     url: (document.getElementById('fbDbUrl')?.value || '').trim().replace(/\/+$/, ''),
-    node: (document.getElementById('fbSyncNode')?.value || 'neet_os_state').trim()
+    node: (document.getElementById('fbSyncNode')?.value || 'neet_os_state').trim(),
+    apiKey: (document.getElementById('fbApiKey')?.value || fbConfig.apiKey || '').trim(),
+    authEmail: (document.getElementById('fbAuthEmail')?.value || fbConfig.authEmail || '').trim(),
+    authToken: (document.getElementById('fbAuthToken')?.value || '').trim()
   };
-  try { localStorage.setItem(FB_CFG_KEY, JSON.stringify(fbConfig)); } catch (e) {}
+  saveFbConfig();
+  syncFirebaseSettingsUI();
   startFirebaseSync();
   showToast(fbConfig.enabled ? '✓ Firebase RTDB config saved & reconnecting' : 'Firebase sync paused (local-only)');
 }
@@ -886,12 +1240,16 @@ async function startFirebaseSync() {
     setCloudStatusUI('disabled', 'Cloud sync paused (local-only)');
     return;
   }
-  const ep = fbEndpoint();
+  const ep = await refreshFirebaseIdTokenIfNeeded();
   if (!ep) return;
   setCloudStatusUI('connecting', 'Connecting to Firebase RTDB...');
   try {
     const res = await fetch(ep, { cache: 'no-store' });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) {
+      const err = new Error(formatFbHttpError(res.status));
+      err.status = res.status;
+      throw err;
+    }
     const rawCloud = await res.json();
     const cloudData = rawCloud ? rtdbTransformKeys(rawCloud, false) : null;
     if (cloudData && typeof cloudData === 'object') {
@@ -954,7 +1312,8 @@ async function startFirebaseSync() {
       };
     }
   } catch (err) {
-    setCloudStatusUI('offline', `Local-safe mode (${err.message})`);
+    const isAuthErr = err && (err.status === 401 || err.status === 403);
+    setCloudStatusUI(isAuthErr ? 'auth' : 'offline', isAuthErr ? err.message : `Local-safe mode (${err.message})`);
   }
 }
 
@@ -1046,7 +1405,9 @@ window.addEventListener('DOMContentLoaded', () => {
   renderStudyHours();
   renderStreakHeatmap();
   if (typeof restorePersistedTimers === 'function') restorePersistedTimers();
+  renderAutoBackupUI();
   startFirebaseSync();
+  setTimeout(() => { maybeRunAutoBackupOnBoot(); }, 2200);
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }

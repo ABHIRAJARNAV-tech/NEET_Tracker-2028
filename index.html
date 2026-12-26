@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="./css/styles.css?v=14">
+<link rel="stylesheet" href="./css/styles.css?v=15">
 </head>
 <body>
 <div class="toast-stack" id="toastStack"></div>
@@ -316,6 +316,15 @@
           <button class="hero-arrow-btn active-pill" id="heroPill0" onclick="setHeroSlide(0)">‹ Hours</button>
           <button class="hero-arrow-btn" id="heroPill1" onclick="setHeroSlide(1)">Progress ›</button>
         </div>
+      </div>
+    </div>
+
+    <!-- OVERDUE JSON BACKUP REMINDER BANNER -->
+    <div id="homeBackupBanner" class="backup-reminder-banner" style="display:none" role="status">
+      <span id="homeBackupBannerText"><b>Backup reminder:</b> Download a JSON backup of your NEET logs.</span>
+      <div class="row" style="gap:6px;flex-wrap:nowrap">
+        <button type="button" class="primary sm" style="padding:4px 9px;font-size:11px" onclick="exportJSON(false)">⬇ Backup Now</button>
+        <button type="button" class="sm" style="padding:4px 7px;font-size:11px" onclick="dismissBackupBanner()" aria-label="Dismiss backup reminder for today">✕</button>
       </div>
     </div>
 
@@ -1171,18 +1180,34 @@
     </div>
 
     <div class="panel settings-compact-panel" id="backupPanel" style="margin-top:10px">
-      <div class="between" style="margin-bottom:8px">
+      <div class="between" style="margin-bottom:8px;gap:6px;flex-wrap:wrap">
         <h3 style="margin:0">☁️ Backup &amp; Restore</h3>
-        <span class="tag" style="font-size:10px">JSON · CSV</span>
+        <span class="tag" style="font-size:10px">Auto JSON · Snapshots</span>
       </div>
       <div class="row" style="gap:6px">
-        <button class="primary sm" onclick="exportJSON()">⬇ Backup (.json)</button>
+        <button class="primary sm" onclick="exportJSON(false)">⬇ Backup (.json)</button>
+        <button class="sm" onclick="saveAutoLocalSnapshot('manual', true)">💾 Save Snapshot</button>
         <button class="sm" onclick="copyJSONBackup()">📋 Copy JSON</button>
         <button class="sm" onclick="exportCSV()">⬇ Export (.csv)</button>
         <button class="sm" onclick="document.getElementById('jsonRestoreInput').click()">⬆ Restore (.json)</button>
         <input id="jsonRestoreInput" type="file" accept=".json,application/json" style="display:none" onchange="restoreJSON(event)">
       </div>
+      <div class="between" style="margin-top:8px;gap:8px;flex-wrap:wrap;padding:7px 9px;border-radius:10px;background:var(--surface2);border:1px solid var(--line)">
+        <label for="autoBackupFreqSel" class="small" style="font-weight:750;color:var(--text)">Auto JSON Export</label>
+        <select id="autoBackupFreqSel" onchange="setAutoBackupFreq(this.value)" style="height:30px;font-size:11.5px;padding:2px 8px">
+          <option value="0">Off</option>
+          <option value="1">Daily</option>
+          <option value="3">Every 3 days</option>
+          <option value="7" selected>Weekly (Default)</option>
+        </select>
+      </div>
+      <div id="autoBackupMeta" class="small" style="margin-top:5px"></div>
       <div id="backupStatusMsg" class="small" style="margin-top:4px;color:var(--primary)"></div>
+
+      <details class="settings-fold">
+        <summary>Local Auto-Backup Snapshots (Last 5)</summary>
+        <div id="autoBackupList" style="margin-top:6px"></div>
+      </details>
 
       <details class="settings-fold">
         <summary>Advanced: Raw JSON &amp; CSV Import</summary>
@@ -1271,14 +1296,38 @@
             </div>
           </div>
           <div class="small" id="settingsCloudLastSync" style="margin-top:4px">Connecting...</div>
+          <div class="between" style="margin-top:5px;gap:6px;flex-wrap:wrap">
+            <span class="tag due" id="fbAuthStatus" style="font-size:10px">⚠ No auth set (public rules risk)</span>
+            <button type="button" class="sm" id="fbSignOutBtn" style="display:none;padding:3px 8px;font-size:10.5px" onclick="signOutFirebaseAuth()">Sign Out</button>
+          </div>
           <details class="settings-fold">
-            <summary>Edit Firebase URL / Node</summary>
+            <summary>Edit Firebase URL, Node &amp; Auth Protection</summary>
             <div class="row" style="margin-top:8px;gap:6px">
               <div class="field" style="flex:2"><label>Database URL</label><input id="fbDbUrl" value="https://neet-tracker-2028-default-rtdb.asia-southeast1.firebasedatabase.app"></div>
               <div class="field"><label>Sync Node</label><input id="fbSyncNode" value="neet_os_state"></div>
             </div>
-            <div class="row" style="margin-top:6px;justify-content:flex-end">
-              <button class="primary sm" onclick="saveFirebaseConfigFromUI()">Save &amp; Reconnect</button>
+            <hr style="border-color:var(--line);margin:10px 0">
+            <div class="small" style="font-weight:750;margin-bottom:4px">🔒 Firebase Email / Password Sign-In (Recommended)</div>
+            <div class="small" style="margin-bottom:6px;color:var(--muted)">Saved only on this device (password is never stored). Keeps your DB private once you paste the rules below in Firebase Console.</div>
+            <div class="row" style="gap:6px">
+              <div class="field" style="flex:1"><label>Web API Key</label><input id="fbApiKey" type="text" placeholder="AIzaSy..." autocomplete="off"></div>
+              <div class="field" style="flex:1"><label>Email</label><input id="fbAuthEmail" type="email" placeholder="you@example.com" autocomplete="username"></div>
+            </div>
+            <div class="row" style="margin-top:6px;gap:6px;align-items:flex-end">
+              <div class="field" style="flex:1"><label>Password</label><input id="fbAuthPassword" type="password" placeholder="••••••••" autocomplete="current-password"></div>
+              <button type="button" class="primary sm" style="height:38px" onclick="signInFirebaseAuth()">🔒 Sign In</button>
+            </div>
+            <div class="field" style="margin-top:8px">
+              <label>Or Optional Auth Token / Legacy DB Secret</label>
+              <input id="fbAuthToken" type="password" placeholder="Leave blank if using Email Sign-In" autocomplete="off">
+            </div>
+            <div class="between" style="margin-top:10px;gap:6px;flex-wrap:wrap">
+              <span class="small" style="font-weight:750">RTDB Security Rules (paste in Firebase Console)</span>
+              <button type="button" class="sm" style="padding:3px 8px;font-size:10.5px" onclick="copyFirebaseRulesSnippet()">📋 Copy Rules</button>
+            </div>
+            <pre id="fbRulesSnippet" class="fb-rules-box"></pre>
+            <div class="row" style="margin-top:8px;justify-content:flex-end">
+              <button type="button" class="primary sm" onclick="saveFirebaseConfigFromUI()">Save &amp; Reconnect</button>
             </div>
           </details>
         </div>
@@ -1376,12 +1425,12 @@
 <!-- PRINTABLE MISTAKE VAULT AREA -->
 <div id="printArea" style="display:none"></div>
 
-<script src="./js/data-core.js?v=14"></script>
-<script src="./js/schedule-classes.js?v=14"></script>
-<script src="./js/tracker-practice-mocks.js?v=14"></script>
-<script src="./js/xlsx-codec.js?v=14"></script>
-<script src="./js/calendar-charts-tools.js?v=14"></script>
-<script src="./js/winter-checklist.js?v=14"></script>
-<script src="./js/ai-firebase-boot.js?v=14"></script>
+<script src="./js/data-core.js?v=15"></script>
+<script src="./js/schedule-classes.js?v=15"></script>
+<script src="./js/tracker-practice-mocks.js?v=15"></script>
+<script src="./js/xlsx-codec.js?v=15"></script>
+<script src="./js/calendar-charts-tools.js?v=15"></script>
+<script src="./js/winter-checklist.js?v=15"></script>
+<script src="./js/ai-firebase-boot.js?v=15"></script>
 </body>
 </html>
