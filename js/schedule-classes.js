@@ -806,9 +806,12 @@ function renderDashboard() {
         </div>
         <div class="small" style="margin-top:2px">${esc(t.detail)}</div>
       </div>
-      <label class="row small" style="cursor:pointer;flex-shrink:0">
-        <input class="check" type="checkbox" ${t.done ? 'checked' : ''} onchange="${t.onToggle}"> ${t.done ? 'Done ✓' : 'Done'}
-      </label>
+      <div class="row" style="gap:6px;flex-shrink:0">
+        ${t.isPwClass ? `<button type="button" class="sm" onclick="openLogClassForSubject('${esc(t.subject)}','${esc(t.date)}')">＋ Log</button>` : ''}
+        <label class="row small" style="cursor:pointer;flex-shrink:0">
+          <input class="check" type="checkbox" ${t.done ? 'checked' : ''} onchange="${t.onToggle}"> ${t.done ? 'Done ✓' : 'Done'}
+        </label>
+      </div>
     </div>`;
   };
 
@@ -1238,11 +1241,13 @@ function addClassEntry() {
   showToast(`✓ Logged ${subject}: ${chapter}`);
 }
 
+let classSourceFilterVal = 'manual';
 function setClassSourceFilter(val) {
+  classSourceFilterVal = (val === 'imported' || val === '') ? val : 'manual';
   const sel = document.getElementById('classSourceFilter');
-  if (sel) sel.value = val;
+  if (sel) sel.value = classSourceFilterVal;
   document.querySelectorAll('#classSourceTabs [data-csrc]').forEach(btn => {
-    btn.classList.toggle('active', (btn.dataset.csrc ?? '') === val);
+    btn.classList.toggle('active', (btn.dataset.csrc ?? '') === classSourceFilterVal);
   });
   renderClasses();
 }
@@ -1254,25 +1259,32 @@ function parseLecOrder(lec) {
 
 function renderClasses() {
   const q = (document.getElementById('classSearch')?.value || '').toLowerCase();
-  const srcEl = document.getElementById('classSourceFilter');
-  const src = srcEl ? srcEl.value : 'manual';
+  const selEl = document.getElementById('classSourceFilter');
+  const src = classSourceFilterVal;
+  if (selEl && selEl.value !== src) selEl.value = src;
   const sub = document.getElementById('classSubject')?.value || '';
   const st = document.getElementById('classStatus')?.value || '';
   const sortOrder = document.getElementById('classSortOrder')?.value || 'newest';
 
-  document.querySelectorAll('#classSourceTabs [data-csrc]').forEach(btn => {
-    btn.classList.toggle('active', (btn.dataset.csrc ?? '') === src);
-  });
-
   const manualCount = (db.classes || []).filter(c => c.sourceType === 'manual').length;
   const oldCount = (db.classes || []).filter(c => c.sourceType === 'imported').length;
+  const totalCount = (db.classes || []).length;
+
+  document.querySelectorAll('#classSourceTabs [data-csrc]').forEach(btn => {
+    const k = btn.dataset.csrc ?? '';
+    btn.classList.toggle('active', k === src);
+    if (k === 'manual') btn.textContent = `Manual (${manualCount})`;
+    else if (k === 'imported') btn.textContent = `Old / Imported (${oldCount})`;
+    else btn.textContent = `All Classes (${totalCount})`;
+  });
+
   const countBadge = document.getElementById('classHistoryCount');
   if (countBadge) {
     countBadge.textContent = src === 'manual'
       ? `${manualCount} Manual Classes`
       : src === 'imported'
         ? `${oldCount} Old Classes`
-        : `${db.classes.length} Total`;
+        : `${totalCount} Total`;
   }
 
   let arr = (db.classes || []).filter(c => {

@@ -295,24 +295,25 @@ function renderPractice() {
     if (!p.id) p.id = `p-legacy-${idx}-${Date.now()}`;
   });
   document.getElementById('practiceTable').innerHTML = db.practice.length ? `<div class="tablewrap"><table>
-    <thead><tr><th>Date</th><th>Subject / Chapter</th><th>Source</th><th>Attempted</th><th>Correct</th><th>Accuracy</th><th>Notes</th><th>Actions</th></tr></thead>
-    <tbody>${db.practice.slice().reverse().map(p => `
+    <thead><tr><th>Subject / Chapter &amp; Actions</th><th>Score</th><th>Source</th><th>Date</th><th>Notes</th></tr></thead>
+    <tbody>${db.practice.slice().reverse().map(p => {
+      const pct = p.attempted ? Math.round((p.correct / p.attempted) * 100) : 0;
+      return `
       <tr>
-        <td style="white-space:nowrap">${esc(p.date)}</td>
-        <td><b>${esc(p.chapter)}</b><div class="small">${esc(p.subject)}</div></td>
-        <td><span class="tag">${esc(p.source)}</span></td>
-        <td>${p.attempted}</td>
-        <td>${p.correct}</td>
-        <td><b>${p.attempted ? Math.round((p.correct / p.attempted) * 100) : 0}%</b></td>
-        <td>${esc(p.notes)}</td>
-        <td>
-          <div class="row" style="flex-wrap:nowrap;gap:5px">
-            <button type="button" class="sm" onclick="openEditPracticeModal('${esc(p.id)}')">✎ Edit</button>
-            <button type="button" class="sm danger" onclick="deletePractice('${esc(p.id)}')" title="Delete practice entry">✕</button>
+        <td style="min-width:165px">
+          <b>${esc(p.chapter)}</b>
+          <div class="small">${esc(p.subject)}</div>
+          <div class="row" style="gap:5px;margin-top:5px;flex-wrap:nowrap">
+            <button type="button" class="sm" style="padding:3px 8px;font-size:11px" onclick="openEditPracticeModal('${esc(p.id)}')">✎ Edit</button>
+            <button type="button" class="sm danger" style="padding:3px 7px;font-size:11px" onclick="deletePractice('${esc(p.id)}')" title="Delete practice entry">✕</button>
           </div>
         </td>
-      </tr>
-    `).join('')}</tbody></table></div>` : '<div class="empty">No practice sessions logged yet.</div>';
+        <td style="white-space:nowrap"><b>${p.correct}/${p.attempted}</b><div class="small">${pct}% acc.</div></td>
+        <td><span class="tag">${esc(p.source)}</span></td>
+        <td style="white-space:nowrap">${esc(p.date)}</td>
+        <td>${esc(p.notes || '—')}</td>
+      </tr>`;
+    }).join('')}</tbody></table></div>` : '<div class="empty">No practice sessions logged yet.</div>';
 }
 
 function addMistakeVault() {

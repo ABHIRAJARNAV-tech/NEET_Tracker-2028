@@ -211,10 +211,28 @@ function renderCalendar() {
   const dayAb = aiBlocks.filter(x => x.date === selectedCalDate);
   const dayCl = classesForDate(selectedCalDate);
   let tasks = '';
+  const hasOverride = !!(db.pwClassOverrides && Array.isArray(db.pwClassOverrides[selectedCalDate]));
+  const isTodaySel = selectedCalDate === today();
   if (dayCl.length) {
     tasks += `<div class="day-task between">
-      <div><span class="tag blue">PW Classes</span> <b>${dayCl.map(c => c[0]).join(' &amp; ')}</b></div>
-      <span class="small">Scheduled Class Day</span>
+      <div>
+        <span class="tag blue">PW Classes</span>
+        ${hasOverride ? '<span class="tag purple" style="font-size:10px;padding:1px 6px">Custom</span>' : ''}
+        <b>${dayCl.map(c => esc(c[0])).join(' &amp; ')}</b>
+        ${isTodaySel ? '<span class="tag due" style="font-size:10px;padding:1px 6px">Today</span>' : ''}
+      </div>
+      <div class="row" style="gap:6px;flex-shrink:0">
+        <button type="button" class="sm primary" onclick="openEditDateClassesModal('${selectedCalDate}')">✎ Edit ${isTodaySel ? "Today's " : ''}Class</button>
+      </div>
+    </div>`;
+  } else {
+    tasks += `<div class="day-task between">
+      <div>
+        <span class="tag">PW Classes</span>
+        ${hasOverride ? '<span class="tag due" style="font-size:10px;padding:1px 6px">Holiday / Off</span>' : ''}
+        <span class="small">No PW classes scheduled${isTodaySel ? ' today' : ''}</span>
+      </div>
+      <button type="button" class="sm primary" onclick="openEditDateClassesModal('${selectedCalDate}')">✎ ${hasOverride ? 'Edit' : 'Add'} ${isTodaySel ? "Today's " : ''}Class</button>
     </div>`;
   }
   dayAb.forEach(b => {
@@ -660,24 +678,29 @@ function syncManualStudyCurrentBadge() {
   const badge = document.getElementById('studyDateCurrentBadge');
   if (badge) badge.textContent = `${d}: ${cur.toFixed(2).replace(/\.?0+$/, '') || '0'}h`;
 }
+function parseStudyHoursInput(raw) {
+  const cleaned = String(raw ?? '').trim().replace(',', '.');
+  if (cleaned === '') return NaN;
+  const num = Number(cleaned);
+  return isFinite(num) ? num : NaN;
+}
 function saveManualStudy() {
   const d = document.getElementById('manualStudyDate').value || today();
-  const h = +document.getElementById('manualStudyHours').value;
+  const h = parseStudyHoursInput(document.getElementById('manualStudyHours').value);
   if (!isFinite(h) || h <= 0) return showToast('Enter valid study hours.', true);
   addStudyHours(d, h);
   document.getElementById('manualStudyHours').value = '';
-  renderStudyHours();
+  renderStudyHours(true);
   renderStreakHeatmap();
   showToast(`✓ Added ${h}h study session for ${d}`);
 }
 function setExactStudyHours() {
   const d = document.getElementById('manualStudyDate').value || today();
-  const raw = document.getElementById('manualStudyHours').value;
-  const h = Number(raw);
-  if (raw === '' || !isFinite(h) || h < 0 || h > 24) return showToast('Enter exact hours between 0 and 24.', true);
+  const h = parseStudyHoursInput(document.getElementById('manualStudyHours').value);
+  if (!isFinite(h) || h < 0 || h > 24) return showToast('Enter exact hours between 0 and 24.', true);
   setStudyHoursForDate(d, h);
   document.getElementById('manualStudyHours').value = '';
-  renderStudyHours();
+  renderStudyHours(true);
   renderStreakHeatmap();
   showToast(h > 0 ? `✓ Set ${d} study hours to ${h}h` : `✓ Cleared study hours for ${d}`);
 }
@@ -685,7 +708,7 @@ function clearStudyDay() {
   const d = document.getElementById('manualStudyDate').value || today();
   setStudyHoursForDate(d, 0);
   document.getElementById('manualStudyHours').value = '';
-  renderStudyHours();
+  renderStudyHours(true);
   renderStreakHeatmap();
   showToast(`↺ Cleared study hours for ${d}`);
 }
@@ -715,9 +738,8 @@ function drawStudyHoursChart() {
   }
 }
 function commitRecentStudyHour(dateStr, rawVal, forceRender = true) {
-  const val = String(rawVal ?? '').trim();
-  const num = Number(val);
-  if (val === '' || !isFinite(num) || num < 0 || num > 24) {
+  const num = parseStudyHoursInput(rawVal);
+  if (!isFinite(num) || num < 0 || num > 24) {
     showToast('Enter hours between 0 and 24.', true);
     return;
   }
@@ -726,6 +748,53 @@ function commitRecentStudyHour(dateStr, rawVal, forceRender = true) {
   syncManualStudyCurrentBadge();
   renderStreakHeatmap();
   if (forceRender) renderRecentStudyLogsList(true);
+  showToast(num > 0 ? `✓ Updated ${dateStr} to ${num}h` : `↺ Cleared ${dateStr}`);
+}
+function stepStudyModalHours(delta) {
+  const inp = document.getElementById('emStudyHours');
+  if (!inp) return;
+  const cur = parseStudyHoursInput(inp.value);
+  const next = Math.max(0, Math.min(24, +(((isFinite(cur) ? cur : 0) + delta).toFixed(2))));
+  inp.value = String(next);
+}
+function openEditStudyLogModal(dateStr) {
+  const d = dateStr || today();
+  const cur = Number(db?.studyLogs?.[d]) || 0;
+  openModal(`
+    <h2>✎ Edit Study Time (${esc(d)})</h2>
+    <div class="field">
+      <label for="emStudyHours">Hours Studied (0–24)</label>
+      <input id="emStudyHours" type="text" inputmode="decimal" pattern="[0-9]*[.,]?[0-9]*" enterkeyhint="done" value="${cur}"
+        style="width:100%;height:44px;font-size:18px;font-weight:800"
+        onkeydown="if(event.key==='Enter'){event.preventDefault();saveEditStudyLogModal('${esc(d)}')}">
+    </div>
+    <div class="row" style="margin-top:10px;gap:6px">
+      <button type="button" class="sm" onclick="stepStudyModalHours(-1)">−1h</button>
+      <button type="button" class="sm" onclick="stepStudyModalHours(-0.5)">−0.5h</button>
+      <button type="button" class="sm" onclick="stepStudyModalHours(0.5)">＋0.5h</button>
+      <button type="button" class="sm" onclick="stepStudyModalHours(1)">＋1h</button>
+    </div>
+    <div class="row" style="margin-top:16px;justify-content:space-between">
+      <button type="button" class="danger sm" onclick="setStudyHoursForDate('${esc(d)}',0);closeEditModal();renderStudyHours(true);renderStreakHeatmap();showToast('↺ Cleared ${esc(d)}')">Clear Day</button>
+      <div class="row" style="gap:6px">
+        <button type="button" onclick="closeEditModal()">Cancel</button>
+        <button type="button" class="primary" onclick="saveEditStudyLogModal('${esc(d)}')">Save</button>
+      </div>
+    </div>
+  `);
+  setTimeout(() => {
+    const inp = document.getElementById('emStudyHours');
+    if (inp) { inp.focus(); inp.select(); }
+  }, 80);
+}
+function saveEditStudyLogModal(dateStr) {
+  const raw = document.getElementById('emStudyHours')?.value;
+  const num = parseStudyHoursInput(raw);
+  if (!isFinite(num) || num < 0 || num > 24) return showToast('Enter hours between 0 and 24.', true);
+  setStudyHoursForDate(dateStr, num);
+  closeEditModal();
+  renderStudyHours(true);
+  renderStreakHeatmap();
   showToast(num > 0 ? `✓ Updated ${dateStr} to ${num}h` : `↺ Cleared ${dateStr}`);
 }
 function renderRecentStudyLogsList(force = false) {
@@ -740,13 +809,13 @@ function renderRecentStudyLogsList(force = false) {
       <div class="day-task between" style="padding:6px 0">
         <span><b>${esc(r.date)}</b> ${r.date === today() ? '<span class="tag blue" style="font-size:10px;padding:1px 6px">Today</span>' : ''}</span>
         <div class="row" style="gap:6px;flex-wrap:nowrap">
-          <input type="number" inputmode="decimal" enterkeyhint="done" min="0" max="24" step="0.1" value="${r.hours}" data-study-date="${esc(r.date)}"
+          <input type="text" inputmode="decimal" pattern="[0-9]*[.,]?[0-9]*" enterkeyhint="done" value="${r.hours}" data-study-date="${esc(r.date)}"
             aria-label="Edit hours for ${esc(r.date)}"
-            style="width:78px;height:34px;padding:4px 8px;font-size:14px;touch-action:manipulation;-webkit-user-select:text;user-select:text"
+            style="width:74px;height:36px;padding:4px 8px;font-size:16px;text-align:center;touch-action:manipulation;-webkit-user-select:text;user-select:text"
             onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();commitRecentStudyHour('${esc(r.date)}',this.value,true)}"
             onchange="commitRecentStudyHour('${esc(r.date)}',this.value,false)">
           <span class="small">h</span>
-          <button type="button" class="sm" onclick="const inp=this.parentElement.querySelector('input');commitRecentStudyHour('${esc(r.date)}',inp?inp.value:'${r.hours}',true)" title="Save hours">✓</button>
+          <button type="button" class="sm" onclick="openEditStudyLogModal('${esc(r.date)}')" title="Open edit dialog">✎</button>
           <button type="button" class="sm danger" onclick="setStudyHoursForDate('${esc(r.date)}',0);renderStudyHours(true);renderStreakHeatmap();showToast('↺ Cleared ${esc(r.date)}')" title="Clear day">✕</button>
         </div>
       </div>

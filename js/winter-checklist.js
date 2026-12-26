@@ -720,12 +720,13 @@ function wcToggleTask(id, checked) {
 }
 
 function wcToggleDay(dayId) {
-  const day = WC_DAYS.find(d => d.id === dayId);
-  if (!day) return;
   const wc = ensureWinterState();
-  const allDone = day.tasks.every(t => wc.checked[t.id]);
+  const plan = wcBuildDisplayDays(wc);
+  const day = plan.days.find(d => d.id === dayId);
+  if (!day || !day.displayTasks.length) return;
+  const allDone = day.displayTasks.every(t => wc.checked[t.id]);
   let touched = 0;
-  day.tasks.forEach(t => {
+  day.displayTasks.forEach(t => {
     if (allDone) {
       if (wc.checked[t.id]) {
         delete wc.checked[t.id];
@@ -740,6 +741,15 @@ function wcToggleDay(dayId) {
   if (touched > 0) {
     showToast(allDone ? `↺ Restored ${touched} lecture(s) to Backlog` : `✓ Auto-synced ${touched} lecture(s) to Backlog`);
   }
+}
+
+function wcToggleAutoAdjust() {
+  const wc = ensureWinterState();
+  wc.autoAdjust = !wc.autoAdjust;
+  saveDB();
+  showToast(wc.autoAdjust
+    ? '⇄ Auto-Adjust ON — missed lectures redistributed into upcoming days'
+    : 'Fixed original schedule restored');
 }
 
 function wcSetBondPace(mins) {

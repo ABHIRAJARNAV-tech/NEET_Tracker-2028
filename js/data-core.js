@@ -157,7 +157,8 @@ function buildInitialSeedState() {
     dailyClassChecks: {},
     classCalEnd: DEFAULT_CLASS_CAL_END,
     oneSlotWeeklyPlan: buildDefaultOneSlotWeeklyPlan(),
-    pwClassWeeklyPlan: buildDefaultPwClassWeeklyPlan()
+    pwClassWeeklyPlan: buildDefaultPwClassWeeklyPlan(),
+    pwClassOverrides: {}
   };
 }
 
