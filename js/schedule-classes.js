@@ -966,7 +966,7 @@ function renderOneSlotTab() {
           <h3 class="slot-card-title" style="margin:10px 0 8px">${esc(t.chapter)}</h3>
           <div class="row" style="gap:6px;align-items:center;flex-wrap:wrap">
             <select class="slot-card-switch" style="flex:1 1 180px;max-width:100%" aria-label="Quick change chapter" onchange="quickSelectSlotChapter('${t.date}','${t.subject}',this.value)">
-              ${options.map(ch => `<option value="${esc(ch)}" ${ch === t.chapter ? 'selected' : ''}>Switch: ${esc(ch)}</option>`).join('')}
+              ${options.map(ch => `<option value="${esc(ch)}" ${ch === t.chapter ? 'selected' : ''}>${esc(ch)}</option>`).join('')}
             </select>
             <button type="button" class="sm primary" style="flex-shrink:0" onclick="openChangeSlotChapterModal('${t.date}','${t.subject}',${t.orderIndex - 1})">✎ Edit Chapter</button>
           </div>
@@ -1011,7 +1011,7 @@ function renderOneSlotTab() {
       </label>
       <div class="hist-card-actions" style="flex-wrap:nowrap">
         <select style="height:32px;font-size:12px;min-width:0;flex:1" aria-label="Switch 1-slot chapter" onchange="quickSelectSlotChapter('${t.date}','${t.subject}',this.value)">
-          ${options.map(ch => `<option value="${esc(ch)}" ${ch === t.chapter ? 'selected' : ''}>Switch: ${esc(ch)}</option>`).join('')}
+          ${options.map(ch => `<option value="${esc(ch)}" ${ch === t.chapter ? 'selected' : ''}>${esc(ch)}</option>`).join('')}
         </select>
         <button type="button" class="sm" style="flex-shrink:0" onclick="openChangeSlotChapterModal('${t.date}','${t.subject}',${t.orderIndex - 1})" title="Edit chapter">✎ Edit</button>
       </div>
