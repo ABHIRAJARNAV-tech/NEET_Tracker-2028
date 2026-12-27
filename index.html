@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="./css/styles.css?v=15">
+<link rel="stylesheet" href="./css/styles.css?v=16">
 </head>
 <body>
 <div class="toast-stack" id="toastStack"></div>
@@ -1296,19 +1296,27 @@
             </div>
           </div>
           <div class="small" id="settingsCloudLastSync" style="margin-top:4px">Connecting...</div>
-          <div class="between" style="margin-top:5px;gap:6px;flex-wrap:wrap">
-            <span class="tag due" id="fbAuthStatus" style="font-size:10px">⚠ No auth set (public rules risk)</span>
-            <button type="button" class="sm" id="fbSignOutBtn" style="display:none;padding:3px 8px;font-size:10.5px" onclick="signOutFirebaseAuth()">Sign Out</button>
+          <div class="between" style="margin-top:6px;gap:6px;flex-wrap:wrap">
+            <span class="tag due" id="fbAuthStatus" style="font-size:10px">⚠ Sign in to protect your data</span>
+            <div class="row" style="gap:6px;flex-wrap:nowrap">
+              <button type="button" class="primary sm" id="fbGoogleSignInBtn" style="padding:5px 10px;font-size:11px" onclick="signInWithGoogleAuth()">G Sign in with Google</button>
+              <button type="button" class="sm" id="fbSignOutBtn" style="display:none;padding:3px 8px;font-size:10.5px" onclick="signOutFirebaseAuth()">Sign Out</button>
+            </div>
           </div>
           <details class="settings-fold">
-            <summary>Edit Firebase URL, Node &amp; Auth Protection</summary>
+            <summary>Edit Firebase URL, Node &amp; Rules</summary>
             <div class="row" style="margin-top:8px;gap:6px">
               <div class="field" style="flex:2"><label>Database URL</label><input id="fbDbUrl" value="https://neet-tracker-2028-default-rtdb.asia-southeast1.firebasedatabase.app"></div>
               <div class="field"><label>Sync Node</label><input id="fbSyncNode" value="neet_os_state"></div>
             </div>
+            <div class="between" style="margin-top:10px;gap:6px;flex-wrap:wrap">
+              <span class="small" style="font-weight:750">RTDB Security Rules (paste in Firebase Console)</span>
+              <button type="button" class="sm" style="padding:3px 8px;font-size:10.5px" onclick="copyFirebaseRulesSnippet()">📋 Copy Rules</button>
+            </div>
+            <pre id="fbRulesSnippet" class="fb-rules-box"></pre>
             <hr style="border-color:var(--line);margin:10px 0">
-            <div class="small" style="font-weight:750;margin-bottom:4px">🔒 Firebase Email / Password Sign-In (Recommended)</div>
-            <div class="small" style="margin-bottom:6px;color:var(--muted)">Saved only on this device (password is never stored). Keeps your DB private once you paste the rules below in Firebase Console.</div>
+            <div class="small" style="font-weight:750;margin-bottom:4px">Optional: Email / Password Sign-In</div>
+            <div class="small" style="margin-bottom:6px;color:var(--muted)">Google Sign-In above is already enabled. Use this only if you also enable Email/Password in Firebase Console.</div>
             <div class="row" style="gap:6px">
               <div class="field" style="flex:1"><label>Web API Key</label><input id="fbApiKey" type="text" placeholder="AIzaSy..." autocomplete="off"></div>
               <div class="field" style="flex:1"><label>Email</label><input id="fbAuthEmail" type="email" placeholder="you@example.com" autocomplete="username"></div>
@@ -1319,13 +1327,8 @@
             </div>
             <div class="field" style="margin-top:8px">
               <label>Or Optional Auth Token / Legacy DB Secret</label>
-              <input id="fbAuthToken" type="password" placeholder="Leave blank if using Email Sign-In" autocomplete="off">
+              <input id="fbAuthToken" type="password" placeholder="Leave blank if using Google Sign-In" autocomplete="off">
             </div>
-            <div class="between" style="margin-top:10px;gap:6px;flex-wrap:wrap">
-              <span class="small" style="font-weight:750">RTDB Security Rules (paste in Firebase Console)</span>
-              <button type="button" class="sm" style="padding:3px 8px;font-size:10.5px" onclick="copyFirebaseRulesSnippet()">📋 Copy Rules</button>
-            </div>
-            <pre id="fbRulesSnippet" class="fb-rules-box"></pre>
             <div class="row" style="margin-top:8px;justify-content:flex-end">
               <button type="button" class="primary sm" onclick="saveFirebaseConfigFromUI()">Save &amp; Reconnect</button>
             </div>
@@ -1425,12 +1428,12 @@
 <!-- PRINTABLE MISTAKE VAULT AREA -->
 <div id="printArea" style="display:none"></div>
 
-<script src="./js/data-core.js?v=15"></script>
-<script src="./js/schedule-classes.js?v=15"></script>
-<script src="./js/tracker-practice-mocks.js?v=15"></script>
-<script src="./js/xlsx-codec.js?v=15"></script>
-<script src="./js/calendar-charts-tools.js?v=15"></script>
-<script src="./js/winter-checklist.js?v=15"></script>
-<script src="./js/ai-firebase-boot.js?v=15"></script>
+<script src="./js/data-core.js?v=16"></script>
+<script src="./js/schedule-classes.js?v=16"></script>
+<script src="./js/tracker-practice-mocks.js?v=16"></script>
+<script src="./js/xlsx-codec.js?v=16"></script>
+<script src="./js/calendar-charts-tools.js?v=16"></script>
+<script src="./js/winter-checklist.js?v=16"></script>
+<script src="./js/ai-firebase-boot.js?v=16"></script>
 </body>
 </html>

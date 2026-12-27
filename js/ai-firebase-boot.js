@@ -848,11 +848,24 @@ function importScreenTimeCsv(e) {
 
 // ── 17. NON-BLOCKING FIREBASE REALTIME SYNC & COMMAND PALETTE ──
 const FB_CFG_KEY = 'neet_tracker_fb_cfg_v1';
+const DEFAULT_FB_WEB_CFG = {
+  apiKey: 'AIzaSyC6kYGism7nFRK17uhm4JWNKjOJejb97Oo',
+  authDomain: 'neet-tracker-2028.firebaseapp.com',
+  databaseURL: 'https://neet-tracker-2028-default-rtdb.asia-southeast1.firebasedatabase.app',
+  projectId: 'neet-tracker-2028',
+  storageBucket: 'neet-tracker-2028.firebasestorage.app',
+  messagingSenderId: '171573390450',
+  appId: '1:171573390450:web:70391953d93fef8f8466eb'
+};
 let fbConfig = {
   enabled: true,
-  url: 'https://neet-tracker-2028-default-rtdb.asia-southeast1.firebasedatabase.app',
+  url: DEFAULT_FB_WEB_CFG.databaseURL,
   node: 'neet_os_state',
-  apiKey: '',
+  apiKey: DEFAULT_FB_WEB_CFG.apiKey,
+  authDomain: DEFAULT_FB_WEB_CFG.authDomain,
+  projectId: DEFAULT_FB_WEB_CFG.projectId,
+  appId: DEFAULT_FB_WEB_CFG.appId,
+  authMethod: '',
   authEmail: '',
   authUid: '',
   authToken: '',
@@ -862,7 +875,14 @@ let fbConfig = {
 };
 try {
   const savedFb = localStorage.getItem(FB_CFG_KEY);
-  if (savedFb) fbConfig = { ...fbConfig, ...JSON.parse(savedFb) };
+  if (savedFb) {
+    const parsedFb = JSON.parse(savedFb);
+    fbConfig = { ...fbConfig, ...parsedFb };
+    if (!fbConfig.apiKey) fbConfig.apiKey = DEFAULT_FB_WEB_CFG.apiKey;
+    if (!fbConfig.authDomain) fbConfig.authDomain = DEFAULT_FB_WEB_CFG.authDomain;
+    if (!fbConfig.projectId) fbConfig.projectId = DEFAULT_FB_WEB_CFG.projectId;
+    if (!fbConfig.appId) fbConfig.appId = DEFAULT_FB_WEB_CFG.appId;
+  }
 } catch (e) {}
 
 let fbPushTimer = null;
@@ -873,6 +893,10 @@ let fbPendingPush = false;
 let fbLastPushedTs = 0;
 let fbSyncInFlight = false;
 let fbQueuedWhileInFlight = false;
+let fbAuthSdk = null;
+let fbAuthInstance = null;
+let fbAuthListenerBound = false;
+let fbGoogleSigningIn = false;
 
 function saveFbConfig() {
   try { localStorage.setItem(FB_CFG_KEY, JSON.stringify(fbConfig)); } catch (e) {}
@@ -884,9 +908,14 @@ function isFbAuthProtected() {
   return Boolean(fbAuthToken());
 }
 function fbRulesSnippet() {
+  const email = (fbConfig.authEmail || '').trim();
   const uid = (fbConfig.authUid || '').trim();
   const node = String(fbConfig.node || 'neet_os_state').trim().replace(/^\/+|\/+$/g, '') || 'neet_os_state';
-  const cond = uid ? `auth != null && auth.uid === '${uid}'` : 'auth != null';
+  const cond = email
+    ? `auth != null && auth.token.email === '${email}' && auth.token.email_verified === true`
+    : uid
+      ? `auth != null && auth.uid === '${uid}'`
+      : `auth != null && auth.token.email === 'YOUR_GMAIL_HERE' && auth.token.email_verified === true`;
   return JSON.stringify({
     rules: {
       [node]: {
@@ -895,6 +924,91 @@ function fbRulesSnippet() {
       }
     }
   }, null, 2);
+}
+async function ensureFirebaseAuthSdk() {
+  if (fbAuthSdk && fbAuthInstance) return { sdk: fbAuthSdk, auth: fbAuthInstance };
+  const [appMod, authMod] = await Promise.all([
+    import('https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js'),
+    import('https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js')
+  ]);
+  const appCfg = {
+    apiKey: fbConfig.apiKey || DEFAULT_FB_WEB_CFG.apiKey,
+    authDomain: fbConfig.authDomain || DEFAULT_FB_WEB_CFG.authDomain,
+    databaseURL: fbConfig.url || DEFAULT_FB_WEB_CFG.databaseURL,
+    projectId: fbConfig.projectId || DEFAULT_FB_WEB_CFG.projectId,
+    storageBucket: DEFAULT_FB_WEB_CFG.storageBucket,
+    messagingSenderId: DEFAULT_FB_WEB_CFG.messagingSenderId,
+    appId: fbConfig.appId || DEFAULT_FB_WEB_CFG.appId
+  };
+  const existing = appMod.getApps();
+  const app = existing.length ? existing[0] : appMod.initializeApp(appCfg);
+  const auth = authMod.getAuth(app);
+  try { await authMod.setPersistence(auth, authMod.browserLocalPersistence); } catch (e) {}
+  fbAuthSdk = authMod;
+  fbAuthInstance = auth;
+  if (!fbAuthListenerBound) {
+    fbAuthListenerBound = true;
+    authMod.onIdTokenChanged(auth, async (user) => {
+      if (!user) return;
+      try {
+        const prevTok = fbConfig.idToken;
+        const tok = await user.getIdToken();
+        const res = await user.getIdTokenResult();
+        fbConfig.authMethod = 'google';
+        fbConfig.authEmail = user.email || fbConfig.authEmail;
+        fbConfig.authUid = user.uid || fbConfig.authUid;
+        fbConfig.idToken = tok;
+        fbConfig.idTokenExp = res?.expirationTime ? new Date(res.expirationTime).getTime() : (Date.now() + 3300000);
+        saveFbConfig();
+        syncFirebaseSettingsUI();
+        if (!fbGoogleSigningIn && tok && tok !== prevTok && fbConfig.enabled) {
+          startFirebaseSync();
+        }
+      } catch (e) {}
+    });
+  }
+  return { sdk: authMod, auth };
+}
+function initGoogleAuthListenerIfNeeded() {
+  if (window.__NEET_TEST_MODE) return;
+  if (fbConfig.authMethod === 'google') {
+    ensureFirebaseAuthSdk().catch(() => {});
+  }
+}
+async function signInWithGoogleAuth() {
+  fbGoogleSigningIn = true;
+  try {
+    setCloudStatusUI('connecting', 'Opening Google Sign-In...');
+    const { sdk, auth } = await ensureFirebaseAuthSdk();
+    const provider = new sdk.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    const cred = await sdk.signInWithPopup(auth, provider);
+    const user = cred?.user;
+    if (!user) throw new Error('No Google user returned');
+    const tok = await user.getIdToken(true);
+    const res = await user.getIdTokenResult();
+    fbConfig.authMethod = 'google';
+    fbConfig.authEmail = user.email || '';
+    fbConfig.authUid = user.uid || '';
+    fbConfig.idToken = tok;
+    fbConfig.refreshToken = user.refreshToken || '';
+    fbConfig.idTokenExp = res?.expirationTime ? new Date(res.expirationTime).getTime() : (Date.now() + 3300000);
+    saveFbConfig();
+    syncFirebaseSettingsUI();
+    await startFirebaseSync();
+    showToast(`🔒 Signed in with Google as ${fbConfig.authEmail}`);
+  } catch (err) {
+    const code = err?.code || '';
+    const msg = code === 'auth/popup-blocked'
+      ? 'Popup blocked — allow popups for this site and tap again.'
+      : code === 'auth/popup-closed-by-user'
+        ? 'Google Sign-In cancelled.'
+        : (err?.message || 'Sign-in failed');
+    setCloudStatusUI('auth', msg);
+    showToast('Google Sign-In failed: ' + msg, true);
+  } finally {
+    fbGoogleSigningIn = false;
+  }
 }
 function rtdbSafeKey(k) {
   return String(k)
@@ -960,12 +1074,14 @@ function syncFirebaseSettingsUI() {
   const st = document.getElementById('fbAuthStatus');
   const rb = document.getElementById('fbRulesSnippet');
   const so = document.getElementById('fbSignOutBtn');
+  const gBtn = document.getElementById('fbGoogleSignInBtn');
   if (en) en.checked = !!fbConfig.enabled;
   if (ur) ur.value = fbConfig.url || '';
   if (nd) nd.value = fbConfig.node || 'neet_os_state';
-  if (ak && !ak.value) ak.value = fbConfig.apiKey || '';
+  if (ak && !ak.value) ak.value = fbConfig.apiKey || DEFAULT_FB_WEB_CFG.apiKey;
   if (em && !em.value) em.value = fbConfig.authEmail || '';
   if (tk) tk.value = fbConfig.authToken || '';
+  const signedIn = Boolean(fbConfig.idToken || fbConfig.authToken);
   if (st) {
     if (fbConfig.idToken && fbConfig.authEmail) {
       st.textContent = `🔒 Signed in as ${fbConfig.authEmail}`;
@@ -974,11 +1090,12 @@ function syncFirebaseSettingsUI() {
       st.textContent = '🔒 Token / DB secret active';
       st.className = 'tag';
     } else {
-      st.textContent = '⚠ No auth set (public rules risk)';
+      st.textContent = '⚠ Sign in to protect your data';
       st.className = 'tag due';
     }
   }
-  if (so) so.style.display = (fbConfig.idToken || fbConfig.authToken) ? 'inline-flex' : 'none';
+  if (so) so.style.display = signedIn ? 'inline-flex' : 'none';
+  if (gBtn) gBtn.style.display = signedIn ? 'none' : 'inline-flex';
   if (rb) rb.textContent = fbRulesSnippet();
   if (typeof renderAutoBackupUI === 'function') renderAutoBackupUI();
 }
@@ -992,10 +1109,21 @@ function fbEndpoint() {
 }
 
 async function refreshFirebaseIdTokenIfNeeded() {
-  if (!fbConfig.refreshToken || !fbConfig.apiKey) return fbEndpoint();
   if (fbConfig.idToken && fbConfig.idTokenExp && Date.now() < fbConfig.idTokenExp - 120000) {
     return fbEndpoint();
   }
+  if (fbAuthInstance && fbAuthInstance.currentUser) {
+    try {
+      const tok = await fbAuthInstance.currentUser.getIdToken(true);
+      const res = await fbAuthInstance.currentUser.getIdTokenResult();
+      fbConfig.idToken = tok;
+      fbConfig.idTokenExp = res?.expirationTime ? new Date(res.expirationTime).getTime() : (Date.now() + 3300000);
+      saveFbConfig();
+      syncFirebaseSettingsUI();
+      return fbEndpoint();
+    } catch (e) {}
+  }
+  if (!fbConfig.refreshToken || !fbConfig.apiKey) return fbEndpoint();
   try {
     const res = await fetch(`https://securetoken.googleapis.com/v1/token?key=${encodeURIComponent(fbConfig.apiKey)}`, {
       method: 'POST',
@@ -1017,7 +1145,7 @@ async function refreshFirebaseIdTokenIfNeeded() {
 }
 
 async function signInFirebaseAuth() {
-  const apiKey = (document.getElementById('fbApiKey')?.value || '').trim();
+  const apiKey = (document.getElementById('fbApiKey')?.value || fbConfig.apiKey || DEFAULT_FB_WEB_CFG.apiKey).trim();
   const email = (document.getElementById('fbAuthEmail')?.value || '').trim();
   const passEl = document.getElementById('fbAuthPassword');
   const password = passEl ? passEl.value : '';
@@ -1035,6 +1163,7 @@ async function signInFirebaseAuth() {
     if (!res.ok || !data.idToken) {
       throw new Error(data?.error?.message || `HTTP ${res.status}`);
     }
+    fbConfig.authMethod = 'password';
     fbConfig.apiKey = apiKey;
     fbConfig.authEmail = data.email || email;
     fbConfig.authUid = data.localId || '';
@@ -1053,10 +1182,15 @@ async function signInFirebaseAuth() {
 }
 
 function signOutFirebaseAuth() {
+  if (fbAuthSdk && fbAuthInstance) {
+    try { fbAuthSdk.signOut(fbAuthInstance).catch(() => {}); } catch (e) {}
+  }
+  fbConfig.authMethod = '';
   fbConfig.idToken = '';
   fbConfig.refreshToken = '';
   fbConfig.idTokenExp = 0;
   fbConfig.authUid = '';
+  fbConfig.authEmail = '';
   fbConfig.authToken = '';
   saveFbConfig();
   const tk = document.getElementById('fbAuthToken');
@@ -1406,6 +1540,7 @@ window.addEventListener('DOMContentLoaded', () => {
   renderStreakHeatmap();
   if (typeof restorePersistedTimers === 'function') restorePersistedTimers();
   renderAutoBackupUI();
+  initGoogleAuthListenerIfNeeded();
   startFirebaseSync();
   setTimeout(() => { maybeRunAutoBackupOnBoot(); }, 2200);
   if ('serviceWorker' in navigator) {
