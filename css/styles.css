@@ -1346,23 +1346,201 @@ table.sheet-table{width:100%;min-width:0}
   margin-top:12px;font-size:11.5px;color:var(--muted);
 }
 
-/* LIGHT THEME POLISH */
+/* LIGHT & SEA SHORE THEME POLISH */
 html[data-theme="daylight"] .wc-home-pill,
 html[data-theme="daylight"] .wc-eyebrow,
 html[data-theme="daylight"] .wc-home-right small,
 html[data-theme="daylight"] .wc-cat.rotation,
-html[data-theme="daylight"] .wc-code-pill.rotation{color:#0284c7}
+html[data-theme="daylight"] .wc-code-pill.rotation,
+html[data-theme="light"] .wc-home-pill,
+html[data-theme="light"] .wc-eyebrow,
+html[data-theme="light"] .wc-home-right small,
+html[data-theme="light"] .wc-cat.rotation,
+html[data-theme="light"] .wc-code-pill.rotation,
+html[data-theme="light"] .wc-checkall-btn:hover{color:#0369a1}
+html[data-theme="light"] .wc-cat.rotation,
+html[data-theme="light"] .wc-code-pill.rotation,
+html[data-theme="light"] .wc-home-pill{
+  background:color-mix(in srgb,#0284c7 11%,#ffffff);
+  border-color:color-mix(in srgb,#0284c7 36%,transparent);
+}
+
+html[data-theme="shore"] .wc-home-pill,
+html[data-theme="shore"] .wc-eyebrow,
+html[data-theme="shore"] .wc-home-right small,
+html[data-theme="shore"] .wc-cat.rotation,
+html[data-theme="shore"] .wc-code-pill.rotation,
+html[data-theme="shore"] .wc-checkall-btn:hover{color:#025b7d}
+html[data-theme="shore"] .wc-cat.rotation,
+html[data-theme="shore"] .wc-code-pill.rotation,
+html[data-theme="shore"] .wc-home-pill{
+  background:color-mix(in srgb,#02678e 11%,#ffffff);
+  border-color:color-mix(in srgb,#02678e 36%,transparent);
+}
+
+/* Auto-Sync, Auto-Adjust, Synced & Done pills */
 html[data-theme="daylight"] .wc-sync-dot-pill,
 html[data-theme="daylight"] .wc-autosync-pill,
 html[data-theme="daylight"] .wc-synced-chip,
 html[data-theme="daylight"] .wc-badge.done,
-html[data-theme="daylight"] .wc-celebrate{color:#047857}
+html[data-theme="daylight"] .wc-celebrate,
+html[data-theme="light"] .wc-sync-dot-pill,
+html[data-theme="light"] .wc-autosync-pill,
+html[data-theme="light"] .wc-synced-chip,
+html[data-theme="light"] .wc-badge.done,
+html[data-theme="light"] .wc-celebrate,
+html[data-theme="light"] .wc-cat.live,
+html[data-theme="light"] .wc-code-pill.live,
+html[data-theme="light"] .wc-checkall-btn.done{color:#065f46}
+
+html[data-theme="light"] .wc-autosync-pill,
+html[data-theme="light"] .wc-sync-dot-pill,
+html[data-theme="light"] .wc-synced-chip,
+html[data-theme="light"] .wc-badge.done,
+html[data-theme="light"] .wc-cat.live,
+html[data-theme="light"] .wc-code-pill.live{
+  background:color-mix(in srgb,#059669 12%,#ffffff);
+  border-color:color-mix(in srgb,#059669 44%,transparent);
+}
+html[data-theme="light"] .wc-autosync-pill:hover{
+  background:color-mix(in srgb,#059669 20%,#ffffff);
+}
+html[data-theme="light"] .wc-pulse-dot{
+  background:#059669;
+  box-shadow:0 0 0 3px color-mix(in srgb,#059669 18%,transparent);
+}
+html[data-theme="light"] .wc-celebrate{
+  background:linear-gradient(90deg,color-mix(in srgb,#059669 13%,#ffffff),color-mix(in srgb,#0284c7 10%,#ffffff));
+  border-bottom-color:color-mix(in srgb,#059669 28%,transparent);
+}
+html[data-theme="light"] .wc-day-chip.is-done,
+html[data-theme="light"] .wc-day-card.is-complete{
+  border-color:color-mix(in srgb,#059669 46%,var(--line));
+}
+html[data-theme="light"] .wc-checkall-btn.done{
+  border-color:color-mix(in srgb,#059669 45%,transparent);
+}
+
+html[data-theme="shore"] .wc-sync-dot-pill,
+html[data-theme="shore"] .wc-autosync-pill,
+html[data-theme="shore"] .wc-synced-chip,
+html[data-theme="shore"] .wc-badge.done,
+html[data-theme="shore"] .wc-celebrate,
+html[data-theme="shore"] .wc-cat.live,
+html[data-theme="shore"] .wc-code-pill.live,
+html[data-theme="shore"] .wc-checkall-btn.done{color:#0b5a69}
+
+html[data-theme="shore"] .wc-autosync-pill,
+html[data-theme="shore"] .wc-sync-dot-pill,
+html[data-theme="shore"] .wc-synced-chip,
+html[data-theme="shore"] .wc-badge.done,
+html[data-theme="shore"] .wc-cat.live,
+html[data-theme="shore"] .wc-code-pill.live{
+  background:color-mix(in srgb,#058396 13%,#ffffff);
+  border-color:color-mix(in srgb,#058396 46%,transparent);
+}
+html[data-theme="shore"] .wc-autosync-pill:hover{
+  background:color-mix(in srgb,#058396 21%,#ffffff);
+}
+html[data-theme="shore"] .wc-pulse-dot{
+  background:#058396;
+  box-shadow:0 0 0 3px color-mix(in srgb,#058396 20%,transparent);
+}
+html[data-theme="shore"] .wc-celebrate{
+  background:linear-gradient(90deg,color-mix(in srgb,#058396 14%,#ffffff),color-mix(in srgb,#02678e 10%,#ffffff));
+  border-bottom-color:color-mix(in srgb,#058396 30%,transparent);
+}
+html[data-theme="shore"] .wc-day-chip.is-done,
+html[data-theme="shore"] .wc-day-card.is-complete{
+  border-color:color-mix(in srgb,#058396 48%,var(--line));
+}
+html[data-theme="shore"] .wc-checkall-btn.done{
+  border-color:color-mix(in srgb,#058396 45%,transparent);
+}
+
+/* Auto-Sync pending & Auto-Adjust OFF (needs-sync) */
+html[data-theme="daylight"] .wc-autosync-pill.needs-sync,
+html[data-theme="light"] .wc-autosync-pill.needs-sync,
+html[data-theme="shore"] .wc-autosync-pill.needs-sync{
+  color:#92400e;
+  background:color-mix(in srgb,#d97706 16%,#ffffff);
+  border-color:color-mix(in srgb,#d97706 48%,transparent);
+}
+html[data-theme="daylight"] .wc-autosync-pill.needs-sync:hover,
+html[data-theme="light"] .wc-autosync-pill.needs-sync:hover,
+html[data-theme="shore"] .wc-autosync-pill.needs-sync:hover{
+  background:color-mix(in srgb,#d97706 24%,#ffffff);
+}
+html[data-theme="daylight"] .wc-autosync-pill.needs-sync .wc-pulse-dot,
+html[data-theme="light"] .wc-autosync-pill.needs-sync .wc-pulse-dot,
+html[data-theme="shore"] .wc-autosync-pill.needs-sync .wc-pulse-dot{
+  background:#d97706;
+  box-shadow:0 0 0 3px color-mix(in srgb,#d97706 20%,transparent);
+}
+
+/* Bonding, Parked, Holiday, After & Shifted/Carried badges */
 html[data-theme="daylight"] .wc-cat.bonding,
-html[data-theme="daylight"] .wc-code-pill.bonding{color:#7c3aed}
+html[data-theme="daylight"] .wc-code-pill.bonding,
+html[data-theme="light"] .wc-cat.bonding,
+html[data-theme="light"] .wc-code-pill.bonding,
+html[data-theme="shore"] .wc-cat.bonding,
+html[data-theme="shore"] .wc-code-pill.bonding{
+  color:#6d28d9;
+  background:color-mix(in srgb,#7c3aed 10%,#ffffff);
+  border-color:color-mix(in srgb,#7c3aed 34%,transparent);
+}
 html[data-theme="daylight"] .wc-cat.parked,
 html[data-theme="daylight"] .wc-code-pill.parked,
-html[data-theme="daylight"] .wc-badge.phase-after{color:#b45309}
-html[data-theme="daylight"] .wc-badge.phase-holiday{color:#4338ca}
+html[data-theme="daylight"] .wc-badge.phase-after,
+html[data-theme="light"] .wc-cat.parked,
+html[data-theme="light"] .wc-code-pill.parked,
+html[data-theme="light"] .wc-badge.phase-after,
+html[data-theme="light"] .wc-badge.shifted,
+html[data-theme="shore"] .wc-cat.parked,
+html[data-theme="shore"] .wc-code-pill.parked,
+html[data-theme="shore"] .wc-badge.phase-after,
+html[data-theme="shore"] .wc-badge.shifted{
+  color:#92400e;
+  background:color-mix(in srgb,#d97706 14%,#ffffff);
+  border-color:color-mix(in srgb,#d97706 42%,transparent);
+}
+html[data-theme="daylight"] .wc-badge.phase-holiday,
+html[data-theme="light"] .wc-badge.phase-holiday,
+html[data-theme="shore"] .wc-badge.phase-holiday{
+  color:#3730a3;
+  background:color-mix(in srgb,#4f46e5 10%,#ffffff);
+  border-color:color-mix(in srgb,#4f46e5 32%,transparent);
+}
+
+/* Auto-Adjust carried chips, rows & banner */
+html[data-theme="daylight"] .wc-badge.carried,
+html[data-theme="daylight"] .wc-carried-chip,
+html[data-theme="light"] .wc-badge.carried,
+html[data-theme="light"] .wc-carried-chip{
+  color:#0369a1;
+  background:color-mix(in srgb,#0284c7 12%,#ffffff);
+  border-color:color-mix(in srgb,#0284c7 40%,transparent);
+}
+html[data-theme="shore"] .wc-badge.carried,
+html[data-theme="shore"] .wc-carried-chip{
+  color:#025b7d;
+  background:color-mix(in srgb,#02678e 13%,#ffffff);
+  border-color:color-mix(in srgb,#02678e 42%,transparent);
+}
+html[data-theme="light"] .wc-task-row.is-carried,
+html[data-theme="shore"] .wc-task-row.is-carried{
+  background:color-mix(in srgb,var(--primary2) 7%,transparent);
+}
+html[data-theme="light"] .wc-adjust-banner{
+  background:linear-gradient(120deg,color-mix(in srgb,#0284c7 10%,#ffffff),color-mix(in srgb,#6366f1 8%,#ffffff));
+  border-color:color-mix(in srgb,#0284c7 38%,var(--line));
+  color:var(--text);
+}
+html[data-theme="shore"] .wc-adjust-banner{
+  background:linear-gradient(120deg,color-mix(in srgb,#058396 12%,#ffffff),color-mix(in srgb,#02678e 9%,#ffffff));
+  border-color:color-mix(in srgb,#058396 42%,var(--line));
+  color:var(--text);
+}
 
 /* RESPONSIVE */
 @media(max-width:780px){
