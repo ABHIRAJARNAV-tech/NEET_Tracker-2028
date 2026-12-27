@@ -1533,7 +1533,30 @@ window.addEventListener('DOMContentLoaded', () => {
     if (el && !el.value) el.value = dToday;
   });
 
+function mountSubpageBackBars() {
+  const defs = [
+    ['revisions', 'Revision'],
+    ['currentChapter', 'Current Chapter'],
+    ['classes', 'Classes'],
+    ['calendar', 'Calendar & Schedule'],
+    ['mockAnalytics', 'Mock Tests'],
+    ['backlog', 'Backlog & Winter Plan']
+  ];
+  defs.forEach(([id, title]) => {
+    const sec = document.getElementById(id);
+    if (!sec || sec.querySelector('.subpage-bar')) return;
+    const bar = document.createElement('div');
+    bar.className = 'subpage-bar';
+    bar.innerHTML = `<div class="subpage-bar-left">
+      <button type="button" class="subpage-back" onclick="showTab('home')">← Home</button>
+      <h2 class="subpage-title">${esc(title)}</h2>
+    </div>`;
+    sec.insertBefore(bar, sec.firstChild);
+  });
+}
+
   syncSettingsControls();
+  mountSubpageBackBars();
   renderAll();
   populateClassChapterDropdown();
   renderStudyHours();

@@ -791,6 +791,7 @@ function renderHomeDashboard() {
     `).join('') : '<div class="empty">No current chapters yet. Log a Manual class to add one.</div>';
   }
   if (typeof renderWinterHomeBanner === 'function') renderWinterHomeBanner();
+  if (typeof updateHomeMistakeQuizStrip === 'function') updateHomeMistakeQuizStrip();
 }
 
 function renderDashboard() {
@@ -1083,7 +1084,7 @@ function renderCurrentChapterTab() {
     return true;
   }).sort((a, b) => a.date.localeCompare(b.date));
 
-  document.getElementById('currentRevTable').innerHTML = occ.length ? `<div class="tablewrap"><table>
+  document.getElementById('currentRevTable').innerHTML = occ.length ? `<div class="tablewrap"><table class="compact-table">
     <thead><tr><th>Checkpoint</th><th>Current Chapter</th><th>Topic / Lecture</th><th>Subject</th><th>Due Date</th><th>Status</th><th>Actions</th></tr></thead>
     <tbody>${occ.map(t => `
       <tr>
@@ -1362,35 +1363,29 @@ function renderClasses() {
       || String(b.id).localeCompare(String(a.id));
   });
 
-  document.getElementById('classTable').innerHTML = arr.length ? `<div class="tablewrap"><table class="compact-table">
-    <thead><tr><th>Subject, Chapter &amp; Actions</th><th>Lecture / Topic</th><th>Date &amp; Info</th></tr></thead>
-    <tbody>${arr.map(c => {
-      const linkedPrac = (db.practice || []).filter(p => p.classId === c.id);
-      const pracChips = linkedPrac.length
-        ? `<div class="row" style="gap:3px;margin-top:4px;flex-wrap:wrap">${linkedPrac.map(p => `<span class="tag" style="font-size:9.5px;padding:1px 5px">${esc(p.source === 'Class Question' ? 'Class Q' : p.source)} ${p.correct}/${p.attempted}</span>`).join('')}</div>`
-        : '';
-      return `
-      <tr>
-        <td style="width:43%">
-          <b>${esc(c.chapter)}</b>
-          <div class="small">${esc(c.subject)}</div>
-          <div class="row" style="flex-wrap:wrap;gap:3px;margin-top:5px">
-            <button type="button" class="sm" style="padding:3px 6px;font-size:10px" onclick="openEditClassModal('${c.id}')">✎ Edit</button>
-            <button type="button" class="sm" style="padding:3px 5px;font-size:10px" onclick="toggleClassStatus('${c.id}')">${c.status === 'completed' ? 'Pending' : 'Done'}</button>
-            <button type="button" class="sm danger" style="padding:3px 5px;font-size:10px" onclick="deleteClassEntry('${c.id}')">✕</button>
-          </div>
-        </td>
-        <td style="width:32%">${c.lecture ? '<b>Lec ' + esc(c.lecture) + '</b> · ' : ''}${esc(c.topic)}${pracChips}</td>
-        <td style="width:25%">
-          <div><b>${esc(c.date)}</b></div>
-          <div class="small">${esc(c.duration || '—')}</div>
-          <div class="row" style="gap:3px;margin-top:3px;flex-wrap:wrap">
-            <span class="tag ${c.sourceType === 'imported' ? 'blue' : 'purple'}" style="font-size:9px;padding:1px 4px">${c.sourceType === 'imported' ? 'Old' : 'Manual'}</span>
-            <span class="tag ${c.status === 'pending' ? 'due' : ''}" style="font-size:9px;padding:1px 4px">${esc(c.status)}</span>
-          </div>
-        </td>
-      </tr>`;
-    }).join('')}</tbody></table></div>` : `<div class="empty">${src === 'manual' ? 'No manual classes logged yet. Add one above or switch to <b>Old / Imported</b> to view imported lectures.' : 'No lectures match this filter.'}</div>`;
+  document.getElementById('classTable').innerHTML = arr.length ? `<div class="hist-card-list">${arr.map(c => {
+    const linkedPrac = (db.practice || []).filter(p => p.classId === c.id);
+    const pracChips = linkedPrac.map(p => `<span class="tag" style="font-size:10px">${esc(p.source === 'Class Question' ? 'Class Q' : p.source)} ${p.correct}/${p.attempted}</span>`).join('');
+    return `<article class="hist-card">
+      <div class="hist-card-top">
+        <div class="hist-card-main">
+          <div class="hist-card-title">${esc(c.chapter)}</div>
+          <div class="hist-card-sub">${esc(c.subject)} · ${esc(c.date)}${c.duration ? ' · ' + esc(c.duration) : ''}</div>
+        </div>
+        <div class="hist-card-right">
+          <span class="tag ${c.status === 'pending' ? 'due' : ''}">${esc(c.status)}</span>
+          <span class="tag ${c.sourceType === 'imported' ? 'blue' : 'purple'}">${c.sourceType === 'imported' ? 'Old' : 'Manual'}</span>
+        </div>
+      </div>
+      ${(c.lecture || c.topic) ? `<div class="hist-card-body">${c.lecture ? '<b>Lec ' + esc(c.lecture) + '</b> · ' : ''}${esc(c.topic || '')}</div>` : ''}
+      ${pracChips ? `<div class="row" style="gap:4px;flex-wrap:wrap">${pracChips}</div>` : ''}
+      <div class="hist-card-actions">
+        <button type="button" class="sm" onclick="openEditClassModal('${c.id}')">✎ Edit</button>
+        <button type="button" class="sm" onclick="toggleClassStatus('${c.id}')">${c.status === 'completed' ? 'Mark Pending' : '✓ Done'}</button>
+        <button type="button" class="sm danger" onclick="deleteClassEntry('${c.id}')" aria-label="Delete class">✕</button>
+      </div>
+    </article>`;
+  }).join('')}</div>` : `<div class="empty">${src === 'manual' ? 'No manual classes logged yet. Add one above or switch to <b>Old / Imported</b> to view imported lectures.' : 'No lectures match this filter.'}</div>`;
 }
 
 function toggleClassStatus(id) {

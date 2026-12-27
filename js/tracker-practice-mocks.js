@@ -175,30 +175,33 @@ function renderMockTests() {
   }
 
   if (tableEl) {
-    tableEl.innerHTML = list.length ? `<div class="tablewrap"><table class="compact-table">
-      <thead><tr><th>Mock Test &amp; Actions</th><th>Score / Gap</th><th>Subjects &amp; Notes</th></tr></thead>
-      <tbody>${list.slice().reverse().map(m => {
-        const diff = m.total - (m.target || 660);
-        return `<tr>
-          <td style="width:42%">
-            <b>${esc(m.name)}</b>
-            <div class="small">${esc(m.date)}</div>
-            <div class="row" style="gap:4px;margin-top:5px;flex-wrap:wrap">
-              <button type="button" class="sm" style="padding:3px 7px;font-size:10.5px" onclick="openEditMockModal('${m.id}')">✎ Edit</button>
-              <button type="button" class="sm danger" style="padding:3px 6px;font-size:10.5px" onclick="deleteMockTest('${m.id}')">✕</button>
-            </div>
-          </td>
-          <td style="width:28%">
-            <span class="tag">${m.total}/720</span>
-            <div class="small" style="margin-top:2px">T:${m.target || 660}</div>
-            <div style="margin-top:3px"><span class="tag ${diff >= 0 ? '' : 'late'}">${diff >= 0 ? '+' + diff : diff}</span></div>
-          </td>
-          <td style="width:30%">
-            <div class="small">B:${m.bot} · Z:${m.zoo}<br>C:${m.chem} · P:${m.phy}</div>
-            ${m.notes ? `<div class="small" style="margin-top:3px;color:var(--muted)">${esc(m.notes)}</div>` : ''}
-          </td>
-        </tr>`;
-      }).join('')}</tbody></table></div>` : '<div class="empty">No mock tests recorded yet.</div>';
+    tableEl.innerHTML = list.length ? `<div class="hist-card-list">${list.slice().reverse().map(m => {
+      const diff = m.total - (m.target || 660);
+      const pillCls = diff >= 0 ? '' : diff >= -60 ? 'warn' : 'bad';
+      return `<article class="hist-card">
+        <div class="hist-card-top">
+          <div class="hist-card-main">
+            <div class="hist-card-title">${esc(m.name)}</div>
+            <div class="hist-card-sub">${esc(m.date)} · Target ${m.target || 660}</div>
+          </div>
+          <div class="hist-card-right">
+            <span class="score-pill ${pillCls}">${m.total}/720</span>
+            <span class="tag ${diff >= 0 ? '' : 'late'}">${diff >= 0 ? '+' + diff : diff} gap</span>
+          </div>
+        </div>
+        <div class="row" style="gap:5px;flex-wrap:wrap">
+          <span class="tag blue">Bot ${m.bot}</span>
+          <span class="tag blue">Zoo ${m.zoo}</span>
+          <span class="tag purple">Chem ${m.chem}</span>
+          <span class="tag purple">Phy ${m.phy}</span>
+        </div>
+        ${m.notes ? `<div class="hist-card-body small">${esc(m.notes)}</div>` : ''}
+        <div class="hist-card-actions">
+          <button type="button" class="sm" onclick="openEditMockModal('${m.id}')">✎ Edit</button>
+          <button type="button" class="sm danger" onclick="deleteMockTest('${m.id}')" aria-label="Delete mock test">✕ Delete</button>
+        </div>
+      </article>`;
+    }).join('')}</div>` : '<div class="empty">No mock tests recorded yet.</div>';
   }
   requestAnimationFrame(drawMockScoreChart);
 }
@@ -330,45 +333,67 @@ function renderPractice() {
 
   const srcSet = [...new Set(all.map(p => p.source).filter(Boolean))];
   const summaryHtml = all.length ? `
-    <div class="tracker-kpis" style="grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:6px 0 8px">
-      <div class="tracker-kpi" style="padding:8px 9px;min-width:0"><small>Questions (${filtered.length})</small><b style="font-size:17px">${totAtt}</b></div>
-      <div class="tracker-kpi" style="padding:8px 9px;min-width:0"><small>Accuracy</small><b style="font-size:17px;color:${totAcc >= 80 ? 'var(--primary)' : totAcc >= 60 ? 'var(--orange)' : 'var(--red)'}">${totAtt ? totAcc + '%' : '—'}</b></div>
-      <div class="tracker-kpi" style="padding:8px 9px;min-width:0"><small>Weakest (≥10 Q)</small><b style="font-size:11px;line-height:1.25;overflow-wrap:anywhere;color:var(--orange)">${weakest ? `${esc(weakest.chapter)} (${weakest.acc}%)` : '—'}</b></div>
+    <div class="prac-kpi-grid">
+      <div class="prac-kpi-card"><small>Questions (${filtered.length})</small><b>${totAtt}</b></div>
+      <div class="prac-kpi-card"><small>Accuracy</small><b style="color:${totAcc >= 80 ? 'var(--primary)' : totAcc >= 60 ? 'var(--orange)' : 'var(--red)'}">${totAtt ? totAcc + '%' : '—'}</b></div>
     </div>
-    <div class="row" style="gap:5px;margin-bottom:8px;flex-wrap:wrap">
-      <button type="button" class="chip-btn ${!practiceFilterSub ? 'on' : ''}" onclick="practiceFilterSub='';renderPractice()">All Sub</button>
+    <div class="weakest-banner">
+      <span style="font-size:16px;line-height:1.2" aria-hidden="true">⚠</span>
+      <div style="min-width:0">
+        <small>Weakest (≥10 Q)</small>
+        <b>${weakest ? `${esc(weakest.chapter)} · <span>${weakest.acc}%</span>` : 'Log 10+ Qs in a chapter to spot weak areas'}</b>
+      </div>
+    </div>
+    <div class="row" style="gap:5px;margin-bottom:6px;flex-wrap:wrap">
+      <button type="button" class="chip-btn ${!practiceFilterSub ? 'on' : ''}" onclick="practiceFilterSub='';renderPractice()">All</button>
       ${SUBS.map(s => `<button type="button" class="chip-btn ${practiceFilterSub === s ? 'on' : ''}" onclick="setPracticeSubFilter('${s}')">${s}</button>`).join('')}
-      <span style="width:1px;height:18px;background:var(--line);margin:0 2px"></span>
+    </div>
+    <div class="row" style="gap:5px;margin-bottom:10px;flex-wrap:wrap">
       <button type="button" class="chip-btn ${!practiceFilterSrc ? 'on' : ''}" onclick="practiceFilterSrc='';renderPractice()">All Src</button>
       ${srcSet.map(src => `<button type="button" class="chip-btn ${practiceFilterSrc === src ? 'on' : ''}" onclick="setPracticeSrcFilter('${esc(src)}')">${esc(src === 'Class Question' ? 'Class Q' : src)}</button>`).join('')}
     </div>
   ` : '';
 
-  document.getElementById('practiceTable').innerHTML = summaryHtml + (filtered.length ? `<div class="tablewrap"><table class="compact-table">
-    <thead><tr><th>Chapter &amp; Actions</th><th>Score / Source</th><th>Date &amp; Notes</th></tr></thead>
-    <tbody>${filtered.slice().reverse().map(p => {
-      const pct = p.attempted ? Math.round((p.correct / p.attempted) * 100) : 0;
-      return `
-      <tr>
-        <td style="width:42%">
-          <b>${esc(p.chapter)}</b>
-          <div class="small">${esc(p.subject)}</div>
-          <div class="row" style="gap:4px;margin-top:5px;flex-wrap:wrap">
-            <button type="button" class="sm" style="padding:3px 7px;font-size:10.5px" onclick="openEditPracticeModal('${esc(p.id)}')">✎ Edit</button>
-            <button type="button" class="sm danger" style="padding:3px 6px;font-size:10.5px" onclick="deletePractice('${esc(p.id)}')" title="Delete practice entry">✕</button>
-          </div>
-        </td>
-        <td style="width:28%">
-          <b>${p.correct}/${p.attempted}</b>
-          <div class="small">${pct}% acc.</div>
-          <div style="margin-top:3px"><span class="tag">${esc(p.source === 'Class Question' ? 'Class Q' : p.source)}</span></div>
-        </td>
-        <td style="width:30%">
-          <div><b>${esc(p.date)}</b></div>
-          ${p.notes ? `<div class="small" style="margin-top:2px;color:var(--muted)">${esc(p.notes)}</div>` : ''}
-        </td>
-      </tr>`;
-    }).join('')}</tbody></table></div>` : `<div class="empty">${all.length ? 'No practice logs match the selected filters.' : 'No practice sessions logged yet.'}</div>`);
+  document.getElementById('practiceTable').innerHTML = summaryHtml + (filtered.length ? `<div class="hist-card-list">${filtered.slice().reverse().map(p => {
+    const pct = p.attempted ? Math.round((p.correct / p.attempted) * 100) : 0;
+    const pillCls = pct >= 85 ? '' : pct >= 65 ? 'warn' : 'bad';
+    return `<article class="hist-card">
+      <div class="hist-card-top">
+        <div class="hist-card-main">
+          <div class="hist-card-title">${esc(p.chapter)}</div>
+          <div class="hist-card-sub">${esc(p.subject)} · ${esc(p.date)}</div>
+        </div>
+        <div class="hist-card-right">
+          <span class="score-pill ${pillCls}">${p.correct}/${p.attempted} · ${pct}%</span>
+          <span class="tag purple">${esc(p.source === 'Class Question' ? 'Class Q' : p.source)}</span>
+        </div>
+      </div>
+      ${p.notes ? `<div class="hist-card-body small">${esc(p.notes)}</div>` : ''}
+      <div class="hist-card-actions">
+        <button type="button" class="sm" onclick="openEditPracticeModal('${esc(p.id)}')">✎ Edit</button>
+        <button type="button" class="sm danger" onclick="deletePractice('${esc(p.id)}')" aria-label="Delete practice entry">✕</button>
+      </div>
+    </article>`;
+  }).join('')}</div>` : `<div class="empty">${all.length ? 'No practice logs match the selected filters.' : 'No practice sessions logged yet.'}</div>`);
+}
+
+function togglePracticeForm(forceOpen) {
+  const el = document.getElementById('practiceFormCard');
+  if (!el) return;
+  const open = typeof forceOpen === 'boolean' ? forceOpen : !el.classList.contains('open');
+  el.classList.toggle('open', open);
+  const btn = document.getElementById('togglePracticeFormBtn');
+  if (btn) btn.textContent = open ? '− Hide Form' : '＋ Log Practice';
+  if (open) el.querySelector('#pChap')?.focus({ preventScroll: true });
+}
+function toggleMistakeForm(forceOpen) {
+  const el = document.getElementById('mistakeFormCard');
+  if (!el) return;
+  const open = typeof forceOpen === 'boolean' ? forceOpen : !el.classList.contains('open');
+  el.classList.toggle('open', open);
+  const btn = document.getElementById('toggleMistakeFormBtn');
+  if (btn) btn.textContent = open ? '− Hide' : '＋ Add Mistake';
+  if (open) el.querySelector('#mvQues')?.focus({ preventScroll: true });
 }
 
 function addMistakeVault() {
@@ -412,39 +437,133 @@ function deleteMistake(id) {
   db.mistakeVault = db.mistakeVault.filter(x => x.id !== id);
   saveDB();
 }
+function getDueOpenMistakes() {
+  const ds = today();
+  return (db.mistakeVault || []).filter(m =>
+    m && m.status === 'open' && (!m.nextReview || m.nextReview <= ds)
+  );
+}
+function updateHomeMistakeQuizStrip() {
+  const strip = document.getElementById('homeMistakeQuizStrip');
+  const textEl = document.getElementById('homeMistakeQuizText');
+  const dueCount = getDueOpenMistakes().length;
+  if (strip) strip.style.display = dueCount > 0 ? 'flex' : 'none';
+  if (textEl) textEl.innerHTML = `🧠 <b>${dueCount}</b> due mistake${dueCount === 1 ? '' : 's'} ready for recall`;
+  const qBtn = document.getElementById('mvQuizBtn');
+  if (qBtn) qBtn.textContent = dueCount > 0 ? `🧠 Quiz Me (${dueCount})` : '🧠 Quiz All';
+}
+
+let mvQuizQueue = [];
+let mvQuizIndex = 0;
+let mvQuizRevealed = false;
+
+function openMistakeQuiz() {
+  const due = getDueOpenMistakes();
+  const openAll = (db.mistakeVault || []).filter(m => m && m.status === 'open');
+  mvQuizQueue = (due.length ? due : openAll).map(m => m.id);
+  mvQuizIndex = 0;
+  mvQuizRevealed = false;
+  if (!mvQuizQueue.length) {
+    showToast('🎉 Zero open mistakes left to quiz!');
+    return;
+  }
+  const modal = document.getElementById('mistakeQuizModal');
+  if (modal) modal.classList.add('open');
+  renderMistakeQuizCard();
+}
+function closeMistakeQuiz() {
+  document.getElementById('mistakeQuizModal')?.classList.remove('open');
+}
+function revealQuizFix() {
+  mvQuizRevealed = true;
+  renderMistakeQuizCard();
+}
+function rateQuizMistake(action) {
+  const id = mvQuizQueue[mvQuizIndex];
+  const m = (db.mistakeVault || []).find(x => x.id === id);
+  if (m) {
+    if (action === 'master') {
+      m.status = 'resolved';
+      m.lastReviewed = today();
+    } else {
+      m.status = 'open';
+      m.nextReview = plus(today(), Number(action) || 1);
+    }
+    saveDB();
+    updateHomeMistakeQuizStrip();
+  }
+  mvQuizIndex++;
+  mvQuizRevealed = false;
+  if (mvQuizIndex >= mvQuizQueue.length) {
+    closeMistakeQuiz();
+    showToast('🎉 Quiz complete! Great active recall session.');
+    return;
+  }
+  renderMistakeQuizCard();
+}
+function renderMistakeQuizCard() {
+  const body = document.getElementById('mistakeQuizBody');
+  if (!body) return;
+  const id = mvQuizQueue[mvQuizIndex];
+  const m = (db.mistakeVault || []).find(x => x.id === id);
+  if (!m) { closeMistakeQuiz(); return; }
+  body.innerHTML = `
+    <div class="between" style="margin-bottom:6px">
+      <span class="tag purple">${mvQuizIndex + 1} / ${mvQuizQueue.length}</span>
+      <span class="tag due">${esc(m.category)}</span>
+    </div>
+    <div class="quiz-card">
+      <div class="small"><b>${esc(m.chapter)}</b> · ${esc(m.subject)} · ${esc(m.date)}</div>
+      <div class="quiz-question">${esc(m.question)}</div>
+      ${mvQuizRevealed ? `
+        <div class="quiz-answer"><b>Fix / Takeaway:</b><br>${esc(m.fix)}</div>
+        <div class="quiz-rate-row">
+          <button type="button" class="sm danger" onclick="rateQuizMistake(1)">Again (1d)</button>
+          <button type="button" class="sm" onclick="rateQuizMistake(3)">Hard (+3d)</button>
+          <button type="button" class="sm" onclick="rateQuizMistake(7)">Good (+7d)</button>
+          <button type="button" class="sm primary" onclick="rateQuizMistake('master')">✓ Master</button>
+        </div>
+      ` : `
+        <button type="button" class="primary form-cta-full" style="margin-top:14px" onclick="revealQuizFix()">Reveal Fix / Answer</button>
+      `}
+    </div>
+  `;
+}
+
 function renderMistakeVault() {
   const fc = document.getElementById('mvFilterCat')?.value || '';
   const fs = document.getElementById('mvFilterStatus')?.value || '';
   const ds = today();
   const arr = (db.mistakeVault || []).filter(m => (!fc || m.category === fc) && (!fs || m.status === fs));
   const el = document.getElementById('mistakeVaultTable');
+  updateHomeMistakeQuizStrip();
   if (!el) return;
-  el.innerHTML = arr.length ? `<div class="tablewrap"><table class="compact-table">
-    <thead><tr><th>Chapter &amp; Actions</th><th>Mistake / Fix</th><th>Type &amp; Review</th></tr></thead>
-    <tbody>${arr.slice().reverse().map(m => {
-      const due = m.status === 'open' && m.nextReview && m.nextReview <= ds;
-      return `
-      <tr>
-        <td style="width:38%">
-          <b>${esc(m.chapter)}</b>
-          <div class="small">${esc(m.subject)} · ${esc(m.date)}</div>
-          <div class="row" style="gap:3px;margin-top:5px;flex-wrap:wrap">
-            <button type="button" class="sm" style="padding:3px 6px;font-size:10px" onclick="toggleMistakeStatus('${m.id}')">${m.status === 'open' ? '✓ Master' : 'Reopen'}</button>
-            ${m.status === 'open' ? `
-              <button type="button" class="sm" style="padding:3px 5px;font-size:9.5px" onclick="scheduleMistakeReview('${m.id}',3)">+3d</button>
-              <button type="button" class="sm" style="padding:3px 5px;font-size:9.5px" onclick="scheduleMistakeReview('${m.id}',7)">+7d</button>
-              <button type="button" class="sm" style="padding:3px 5px;font-size:9.5px" onclick="scheduleMistakeReview('${m.id}',14)">+14d</button>
-            ` : ''}
-            <button type="button" class="sm danger" style="padding:3px 5px;font-size:10px" onclick="deleteMistake('${m.id}')">✕</button>
-          </div>
-        </td>
-        <td style="width:34%"><div>${esc(m.question)}</div><div class="small" style="margin-top:3px;color:var(--primary)"><b>Fix:</b> ${esc(m.fix)}</div></td>
-        <td style="width:28%">
+  el.innerHTML = arr.length ? `<div class="hist-card-list">${arr.slice().reverse().map(m => {
+    const due = m.status === 'open' && (!m.nextReview || m.nextReview <= ds);
+    return `<article class="hist-card">
+      <div class="hist-card-top">
+        <div class="hist-card-main">
+          <div class="hist-card-title">${esc(m.chapter)}</div>
+          <div class="hist-card-sub">${esc(m.subject)} · ${esc(m.date)}</div>
+        </div>
+        <div class="hist-card-right">
+          <span class="tag ${m.status === 'open' ? (due ? 'late' : 'blue') : ''}">${m.status === 'open' ? (due ? 'Due Now' : (m.nextReview || 'Review')) : 'Mastered'}</span>
           <span class="tag due">${esc(m.category)}</span>
-          <div style="margin-top:4px"><span class="tag ${m.status === 'open' ? (due ? 'late' : 'blue') : ''}" style="white-space:nowrap">${m.status === 'open' ? (due ? 'Due Now' : (m.nextReview || 'Review')) : 'Mastered'}</span></div>
-        </td>
-      </tr>`;
-    }).join('')}</tbody></table></div>` : '<div class="empty">No mistakes logged in the vault yet.</div>';
+        </div>
+      </div>
+      <div class="hist-card-body">${esc(m.question)}</div>
+      <div class="hist-card-fix"><b>Fix:</b> ${esc(m.fix)}</div>
+      <div class="hist-card-actions">
+        <button type="button" class="sm ${m.status === 'open' ? 'primary' : ''}" onclick="toggleMistakeStatus('${m.id}')">${m.status === 'open' ? '✓ Master' : 'Reopen'}</button>
+        ${m.status === 'open' ? `
+          <button type="button" class="sm" onclick="scheduleMistakeReview('${m.id}',3)">+3d</button>
+          <button type="button" class="sm" onclick="scheduleMistakeReview('${m.id}',7)">+7d</button>
+          <button type="button" class="sm" onclick="scheduleMistakeReview('${m.id}',14)">+14d</button>
+        ` : ''}
+        <button type="button" class="sm danger" onclick="deleteMistake('${m.id}')" aria-label="Delete mistake">✕</button>
+      </div>
+    </article>`;
+  }).join('')}</div>` : '<div class="empty">No mistakes logged in the vault yet.</div>';
 }
 function printMistakeVault() {
   const pa = document.getElementById('printArea');
@@ -1304,7 +1423,7 @@ function renderBacklogs() {
       ? `Smart Plan: <b>${plan.length}</b> pending lecture(s) across <b>${db.backlogs.length}</b> chapter(s) · Projected finish: <b>${plan[plan.length - 1].date}</b>`
       : '🎉 Zero backlog lectures remaining!';
   }
-  document.getElementById('backlogTable').innerHTML = db.backlogs.length ? `<div class="tablewrap"><table>
+  document.getElementById('backlogTable').innerHTML = db.backlogs.length ? `<div class="tablewrap"><table class="compact-table">
     <thead><tr><th>Subject &amp; Chapter</th><th>Pending Lectures</th><th>Priority</th><th>Target Date</th><th>Actions</th></tr></thead>
     <tbody>${db.backlogs.map(b => `
       <tr>

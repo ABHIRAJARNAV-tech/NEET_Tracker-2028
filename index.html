@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="./css/styles.css?v=16">
+<link rel="stylesheet" href="./css/styles.css?v=17">
 </head>
 <body>
 <div class="toast-stack" id="toastStack"></div>
@@ -343,6 +343,12 @@
       </span>
       <span class="wc-home-right"><strong class="mono">0/35</strong><small>Backlog ↗</small></span>
     </button>
+
+    <!-- MISTAKE QUIZ QUICK-ACTION STRIP (HIDDEN WHEN 0 DUE) -->
+    <div id="homeMistakeQuizStrip" class="mistake-quiz-strip" style="display:none" role="region" aria-label="Due mistake quiz reminder">
+      <span id="homeMistakeQuizText" style="font-size:12.5px">🧠 <b>0</b> due mistakes ready for recall</span>
+      <button type="button" class="primary sm" style="flex-shrink:0;padding:5px 12px" onclick="openMistakeQuiz()">Quiz Me →</button>
+    </div>
 
     <!-- GLOSSY DUAL-TONE VECTOR SVG HOME NAVIGATION TILES (8 TILES) -->
     <div class="home-nav-grid" aria-label="Main navigation">
@@ -929,8 +935,16 @@
 
   <!-- 7. PRACTICE & MISTAKE VAULT TAB -->
   <section id="practice" class="content">
-    <div class="panel">
-      <h2>MCQ Question Practice Log</h2>
+    <div class="subpage-bar">
+      <div class="subpage-bar-left">
+        <button type="button" class="subpage-back" onclick="showTab('home')">← Home</button>
+        <h2 class="subpage-title">Practice &amp; Mistakes</h2>
+      </div>
+      <button type="button" class="primary sm" id="togglePracticeFormBtn" onclick="togglePracticeForm()">＋ Log Practice</button>
+    </div>
+
+    <div class="panel log-collapse" id="practiceFormCard">
+      <h3 style="margin:0 0 10px">Log MCQ Practice</h3>
       <div class="row">
         <div class="field"><label>Subject</label><select id="pSub"><option>Botany</option><option>Zoology</option><option>Chemistry</option><option>Physics</option></select></div>
         <div class="field"><label>Chapter</label><input id="pChap" placeholder="Chapter name"></div>
@@ -939,30 +953,38 @@
         <div class="field"><label>Attempted</label><input id="pAttempt" type="number" inputmode="numeric" min="0" value="0"></div>
         <div class="field"><label>Correct</label><input id="pCorrect" type="number" inputmode="numeric" min="0" value="0"></div>
       </div>
-      <div class="row" style="margin-top:10px">
-        <div class="field"><label>Practice Notes</label><input id="pNotes" placeholder="Optional practice observations..."></div>
-        <button class="primary" onclick="addPractice()">＋ Save Practice</button>
+      <div class="field" style="margin-top:10px">
+        <label>Practice Notes</label>
+        <input id="pNotes" placeholder="Optional observations, tricky concepts..." style="width:100%">
       </div>
-      <h3 style="margin-top:16px">Practice History</h3>
+      <button type="button" class="primary form-cta-full" onclick="addPractice()">＋ Save Practice</button>
+    </div>
+
+    <div class="panel">
+      <h3 style="margin:0 0 4px">Practice History</h3>
       <div id="practiceTable"></div>
     </div>
 
     <div class="panel" id="mistakeVaultPanel" style="margin-top:14px">
-      <div class="between">
-        <h2>🛡️ Mistake Vault &amp; Concept Error Log</h2>
-        <button class="sm" onclick="printMistakeVault()">🖨 Print Revision Sheet</button>
+      <div class="between" style="gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <h2 style="margin:0">🛡️ Mistake Vault</h2>
+        <div class="row" style="gap:6px;flex-wrap:wrap">
+          <button type="button" class="primary sm" id="mvQuizBtn" onclick="openMistakeQuiz()">🧠 Quiz Me</button>
+          <button type="button" class="sm" id="toggleMistakeFormBtn" onclick="toggleMistakeForm()">＋ Add Mistake</button>
+          <button type="button" class="sm" onclick="printMistakeVault()">🖨 Print</button>
+        </div>
       </div>
-      <div class="row" style="margin-top:10px">
-        <div class="field"><label>Subject</label><select id="mvSub"><option>Botany</option><option>Zoology</option><option>Chemistry</option><option>Physics</option></select></div>
-        <div class="field"><label>Chapter</label><input id="mvChap" placeholder="Chapter name"></div>
-        <div class="field"><label>Error Type</label><select id="mvCat"><option>Conceptual Gap</option><option>NCERT Line Missed</option><option>Calculation Error</option><option>Formula / Sign Error</option><option>Silly / Misread</option></select></div>
+      <div class="log-collapse" id="mistakeFormCard" style="padding:10px;border-radius:12px;background:var(--surface2);border:1px solid var(--line)">
+        <div class="row">
+          <div class="field"><label>Subject</label><select id="mvSub"><option>Botany</option><option>Zoology</option><option>Chemistry</option><option>Physics</option></select></div>
+          <div class="field"><label>Chapter</label><input id="mvChap" placeholder="Chapter name"></div>
+          <div class="field"><label>Error Type</label><select id="mvCat"><option>Conceptual Gap</option><option>NCERT Line Missed</option><option>Calculation Error</option><option>Formula / Sign Error</option><option>Silly / Misread</option></select></div>
+        </div>
+        <div class="field" style="margin-top:8px"><label>Question / Mistake Summary</label><input id="mvQues" placeholder="What went wrong?" style="width:100%"></div>
+        <div class="field" style="margin-top:8px"><label>Golden Takeaway / Fix</label><input id="mvFix" placeholder="Correct concept, formula, or NCERT fact" style="width:100%"></div>
+        <button type="button" class="primary form-cta-full" onclick="addMistakeVault()">＋ Add to Vault</button>
       </div>
-      <div class="row" style="margin-top:10px">
-        <div class="field"><label>Question / Mistake Summary</label><input id="mvQues" placeholder="What went wrong?"></div>
-        <div class="field"><label>Golden Takeaway / Fix</label><input id="mvFix" placeholder="Correct concept, formula, or NCERT fact"></div>
-        <button class="primary" onclick="addMistakeVault()">＋ Add to Vault</button>
-      </div>
-      <div class="toolbar" style="margin-top:12px">
+      <div class="toolbar" style="margin-top:6px">
         <select id="mvFilterCat" onchange="renderMistakeVault()">
           <option value="">All Error Types</option>
           <option>Conceptual Gap</option>
@@ -1425,15 +1447,26 @@
   <div class="modal" id="editModalContent"></div>
 </div>
 
+<!-- MISTAKE VAULT QUIZ MODAL -->
+<div class="modal-backdrop" id="mistakeQuizModal" onclick="if(event.target===this)closeMistakeQuiz()">
+  <div class="modal">
+    <div class="between" style="margin-bottom:8px">
+      <h2 style="margin:0">🧠 Mistake Recall Quiz</h2>
+      <button type="button" class="sm" onclick="closeMistakeQuiz()" aria-label="Close quiz">✕</button>
+    </div>
+    <div id="mistakeQuizBody"></div>
+  </div>
+</div>
+
 <!-- PRINTABLE MISTAKE VAULT AREA -->
 <div id="printArea" style="display:none"></div>
 
-<script src="./js/data-core.js?v=16"></script>
-<script src="./js/schedule-classes.js?v=16"></script>
-<script src="./js/tracker-practice-mocks.js?v=16"></script>
-<script src="./js/xlsx-codec.js?v=16"></script>
-<script src="./js/calendar-charts-tools.js?v=16"></script>
-<script src="./js/winter-checklist.js?v=16"></script>
-<script src="./js/ai-firebase-boot.js?v=16"></script>
+<script src="./js/data-core.js?v=17"></script>
+<script src="./js/schedule-classes.js?v=17"></script>
+<script src="./js/tracker-practice-mocks.js?v=17"></script>
+<script src="./js/xlsx-codec.js?v=17"></script>
+<script src="./js/calendar-charts-tools.js?v=17"></script>
+<script src="./js/winter-checklist.js?v=17"></script>
+<script src="./js/ai-firebase-boot.js?v=17"></script>
 </body>
 </html>
