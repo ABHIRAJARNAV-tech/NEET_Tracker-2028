@@ -1,17 +1,17 @@
-const CACHE_NAME = 'neet-tracker-unified-v18';
+const CACHE_NAME = 'neet-tracker-unified-v19';
 const ASSETS = [
   './',
   './index.html',
   './favicon.svg',
   './manifest.webmanifest',
-  './css/styles.css?v=18',
-  './js/data-core.js?v=18',
-  './js/schedule-classes.js?v=18',
-  './js/tracker-practice-mocks.js?v=18',
-  './js/xlsx-codec.js?v=18',
-  './js/calendar-charts-tools.js?v=18',
-  './js/winter-checklist.js?v=18',
-  './js/ai-firebase-boot.js?v=18'
+  './css/styles.css?v=19',
+  './js/data-core.js?v=19',
+  './js/schedule-classes.js?v=19',
+  './js/tracker-practice-mocks.js?v=19',
+  './js/xlsx-codec.js?v=19',
+  './js/calendar-charts-tools.js?v=19',
+  './js/winter-checklist.js?v=19',
+  './js/ai-firebase-boot.js?v=19'
 ];
 
 self.addEventListener('install', event => {

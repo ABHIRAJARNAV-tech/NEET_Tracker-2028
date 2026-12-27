@@ -317,7 +317,7 @@ body::before{
 button.sm{padding:6px 10px;font-size:11.5px;border-radius:9px}
 button.danger{color:var(--red);border-color:color-mix(in srgb,var(--red) 35%,var(--line))}
 
-.content{display:none;padding-bottom:150px}
+.content{display:none;padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
 .content.active{display:block;animation:fade .2s ease}
 @keyframes fade{from{opacity:.55;transform:translateY(3px)}to{opacity:1;transform:none}}
 
@@ -739,7 +739,7 @@ table.sheet-table{width:100%;min-width:0}
 .home-task-row.task-completing{opacity:.45;pointer-events:none}
 .home-task-row:last-child{border-bottom:0}
 .home-task-copy{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
-.home-task-copy b{font-size:13px;color:var(--text);overflow-wrap:anywhere}
+.home-task-copy b{font-size:13px;color:var(--text);overflow-wrap:break-word;word-break:normal}
 .home-task-copy small{font-size:11px;color:var(--muted)}
 .home-task-tag{font-size:10px;font-weight:850;color:var(--primary)}
 .home-task-tag.backlog{color:var(--orange)}
@@ -749,8 +749,8 @@ table.sheet-table{width:100%;min-width:0}
 .queue-row input{flex:1 1 0%;width:0;min-width:0;height:32px;font-size:12.5px}
 .queue-add-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;width:100%;min-width:0}
 .queue-add-row input{flex:1 1 150px;min-width:0;height:34px;font-size:12.5px}
-.slot-card-title{font-size:19px;margin:0;flex:1 1 200px;min-width:0;overflow-wrap:anywhere}
-.slot-card-switch{max-width:240px;height:34px;font-size:12px}
+.slot-card-title{font-size:18px;line-height:1.3;margin:0;width:100%;min-width:0;overflow-wrap:break-word;word-break:normal}
+.slot-card-switch{max-width:260px;height:34px;font-size:12px}
 
 .home-current-panel{margin-top:8px}
 .home-current-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px}
@@ -776,8 +776,8 @@ table.sheet-table{width:100%;min-width:0}
 /* CLASS PRACTICE BOX */
 .class-practice-box{margin-top:12px;padding:14px;border:1px solid var(--line);border-radius:15px;background:var(--surface2)}
 .class-practice-box h3{margin:0 0 4px}
-.class-practice-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:10px}
-@media(max-width:960px){.class-practice-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.class-practice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+@media(max-width:520px){.class-practice-grid{grid-template-columns:1fr}}
 .class-practice-row{padding:10px;border:1px solid var(--line);border-radius:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end}
 .class-practice-row>label{grid-column:1/-1;display:flex;align-items:center;gap:7px;cursor:pointer}
 .class-practice-row .field label{font-size:11px}
@@ -968,7 +968,7 @@ table.sheet-table{width:100%;min-width:0}
   .bottom-nav button{font-size:10.5px;padding:6px 2px}
   .revision-top-switch,.revision-subtabs{gap:6px}
   .revision-subtab{flex:1 1 0%;min-width:0;padding:9px 8px;font-size:12px;white-space:nowrap}
-  #todaySlotCards h3,.slot-card-title{flex:1 1 100%;font-size:16.5px !important;overflow-wrap:anywhere}
+  #todaySlotCards h3,.slot-card-title{flex:1 1 100%;font-size:16.5px !important;overflow-wrap:break-word;word-break:normal}
   #todaySlotCards select,.slot-card-switch{flex:1 1 150px;min-width:0;max-width:100% !important}
   .queue-row button.sm{padding:5px 7px;font-size:11px;min-height:28px}
   .ai-intel-card,.ai-intel-alert{padding:12px}

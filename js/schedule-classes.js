@@ -959,16 +959,16 @@ function renderOneSlotTab() {
         const options = subQueue.includes(t.chapter) ? subQueue : [t.chapter, ...subQueue];
         return `
         <div class="panel" style="background:var(--surface2)">
-          <div class="between">
+          <div class="between" style="gap:6px;flex-wrap:wrap">
             <span class="tag ${t.isPracticeOnly ? 'purple' : 'blue'}">Today's 1-Slot · ${t.subject} (${t.date})</span>
             <span class="tag">${esc(t.taskMode)} · Cycle ${t.cycle} (#${t.orderIndex}/${t.totalInQueue})</span>
           </div>
-          <div class="row" style="margin:10px 0 6px;align-items:center">
-            <h3 class="slot-card-title">${esc(t.chapter)}</h3>
-            <select class="slot-card-switch" aria-label="Quick change chapter" onchange="quickSelectSlotChapter('${t.date}','${t.subject}',this.value)">
+          <h3 class="slot-card-title" style="margin:10px 0 8px">${esc(t.chapter)}</h3>
+          <div class="row" style="gap:6px;align-items:center;flex-wrap:wrap">
+            <select class="slot-card-switch" style="flex:1 1 180px;max-width:100%" aria-label="Quick change chapter" onchange="quickSelectSlotChapter('${t.date}','${t.subject}',this.value)">
               ${options.map(ch => `<option value="${esc(ch)}" ${ch === t.chapter ? 'selected' : ''}>Switch: ${esc(ch)}</option>`).join('')}
             </select>
-            <button class="sm primary" onclick="openChangeSlotChapterModal('${t.date}','${t.subject}',${t.orderIndex - 1})">✎ Edit Chapter</button>
+            <button type="button" class="sm primary" style="flex-shrink:0" onclick="openChangeSlotChapterModal('${t.date}','${t.subject}',${t.orderIndex - 1})">✎ Edit Chapter</button>
           </div>
           <div class="between" style="margin-top:10px">
             <label class="row" style="cursor:pointer;font-weight:700">
@@ -994,33 +994,31 @@ function renderOneSlotTab() {
     return true;
   });
 
-  document.getElementById('twoSlotTable').innerHTML = rows.length ? `<div class="tablewrap"><table class="compact-table">
-    <thead><tr><th>Date, Chapter &amp; Done</th><th>Mode &amp; Status</th></tr></thead>
-    <tbody>${rows.map(t => {
-      const subQueue = db.twoSlotQueues[t.subject] || [];
-      const options = subQueue.includes(t.chapter) ? subQueue : [t.chapter, ...subQueue];
-      return `
-      <tr>
-        <td style="width:62%">
-          <div class="row" style="gap:5px;flex-wrap:wrap;align-items:center;margin-bottom:5px">
-            <input class="check" type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTwoSlotCheck('${t.checkKey}', this.checked)">
-            <b>${t.date}</b>
-            <span class="tag">${t.subject}</span>
+  document.getElementById('twoSlotTable').innerHTML = rows.length ? `<div class="hist-card-list">${rows.map(t => {
+    const subQueue = db.twoSlotQueues[t.subject] || [];
+    const options = subQueue.includes(t.chapter) ? subQueue : [t.chapter, ...subQueue];
+    return `<article class="hist-card">
+      <div class="hist-card-top">
+        <div class="row" style="gap:8px;align-items:flex-start;flex:1;min-width:0;flex-wrap:nowrap">
+          <input class="check" style="margin-top:2px" type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTwoSlotCheck('${t.checkKey}', this.checked)">
+          <div class="hist-card-main">
+            <div class="hist-card-title">${esc(t.chapter)}</div>
+            <div class="hist-card-sub">${esc(t.subject)} · ${t.date} · Cycle ${t.cycle} (#${t.orderIndex}/${t.totalInQueue})</div>
           </div>
-          <div class="row" style="flex-wrap:nowrap;gap:4px">
-            <select style="height:30px;font-size:11.5px;font-weight:700;min-width:0;width:100%;flex:1" onchange="quickSelectSlotChapter('${t.date}','${t.subject}',this.value)">
-              ${options.map(ch => `<option value="${esc(ch)}" ${ch === t.chapter ? 'selected' : ''}>${esc(ch)}</option>`).join('')}
-            </select>
-            <button type="button" class="sm" style="padding:3px 6px;font-size:11px;flex-shrink:0" onclick="openChangeSlotChapterModal('${t.date}','${t.subject}',${t.orderIndex - 1})" title="Edit chapter">✎</button>
-          </div>
-        </td>
-        <td style="width:38%">
+        </div>
+        <div class="hist-card-right">
           <span class="tag ${t.done ? '' : t.date < ds ? 'late' : t.date === ds ? 'due' : 'blue'}">${t.done ? 'Completed' : t.date < ds ? 'Overdue' : t.date === ds ? 'Due Today' : 'Scheduled'}</span>
-          <div style="margin-top:4px"><span class="tag ${t.isPracticeOnly ? 'purple' : 'blue'}" style="font-size:10px">${esc(t.taskMode)}</span></div>
-          <div class="small" style="margin-top:2px">Cycle ${t.cycle} (#${t.orderIndex}/${t.totalInQueue})</div>
-        </td>
-      </tr>`;
-    }).join('')}</tbody></table></div>` : '<div class="empty">No 1-Slot revisions match this filter.</div>';
+          <span class="tag ${t.isPracticeOnly ? 'purple' : 'blue'}">${esc(t.taskMode)}</span>
+        </div>
+      </div>
+      <div class="hist-card-actions" style="flex-wrap:nowrap">
+        <select style="height:32px;font-size:12px;min-width:0;flex:1" aria-label="Switch 1-slot chapter" onchange="quickSelectSlotChapter('${t.date}','${t.subject}',this.value)">
+          ${options.map(ch => `<option value="${esc(ch)}" ${ch === t.chapter ? 'selected' : ''}>Switch: ${esc(ch)}</option>`).join('')}
+        </select>
+        <button type="button" class="sm" style="flex-shrink:0" onclick="openChangeSlotChapterModal('${t.date}','${t.subject}',${t.orderIndex - 1})" title="Edit chapter">✎ Edit</button>
+      </div>
+    </article>`;
+  }).join('')}</div>` : '<div class="empty">No 1-Slot revisions match this filter.</div>';
 }
 
 function renderCurrentChapterTab() {
@@ -1129,7 +1127,7 @@ function onClassChapterSelect(val) {
 }
 
 function toggleClassPracticeFields(type) {
-  const k = { DPP: 'Dpp', KNQ: 'Knq', KPP: 'Kpp', 'Class Question': 'ClassQ', ClassQ: 'ClassQ' }[type];
+  const k = { DPP: 'Dpp', 'Class Question': 'ClassQ', ClassQ: 'ClassQ' }[type];
   if (!k) return;
   const on = document.getElementById('c' + k + 'On')?.checked;
   ['Attempt', 'Correct'].forEach(s => {
@@ -1185,8 +1183,6 @@ function addClassEntry(skipDupCheck = false) {
 
   const practiceTypes = [
     { type: 'DPP', key: 'Dpp' },
-    { type: 'KNQ', key: 'Knq' },
-    { type: 'KPP', key: 'Kpp' },
     { type: 'Class Question', key: 'ClassQ' }
   ];
   const selected = practiceTypes.filter(p => document.getElementById('c' + p.key + 'On')?.checked).map(p => ({
@@ -1247,7 +1243,7 @@ function addClassEntry(skipDupCheck = false) {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
-  ['Dpp', 'Knq', 'Kpp', 'ClassQ'].forEach(k => {
+  ['Dpp', 'ClassQ'].forEach(k => {
     const cb = document.getElementById('c' + k + 'On');
     const a = document.getElementById('c' + k + 'Attempt');
     const c = document.getElementById('c' + k + 'Correct');
