@@ -1,0 +1,13 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.local
+
+# Local Firebase data backups (keep private, never commit to public repo)
+rtdb-backup*.json
+*backup*.json
+
+# OS / editor artifacts
+.DS_Store
+Thumbs.db

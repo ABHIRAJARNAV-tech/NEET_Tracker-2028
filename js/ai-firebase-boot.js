@@ -849,7 +849,7 @@ function importScreenTimeCsv(e) {
 // ── 17. NON-BLOCKING FIREBASE REALTIME SYNC & COMMAND PALETTE ──
 const FB_CFG_KEY = 'neet_tracker_fb_cfg_v1';
 const DEFAULT_FB_WEB_CFG = {
-  apiKey: 'AIzaSyC6kYGism7nFRK17uhm4JWNKjOJejb97Oo',
+  apiKey: '', // Entered once in browser Settings / sign-in prompt and stored only in localStorage
   authDomain: 'neet-tracker-2028.firebaseapp.com',
   databaseURL: 'https://neet-tracker-2028-default-rtdb.asia-southeast1.firebasedatabase.app',
   projectId: 'neet-tracker-2028',
@@ -861,7 +861,7 @@ let fbConfig = {
   enabled: true,
   url: DEFAULT_FB_WEB_CFG.databaseURL,
   node: 'neet_os_state',
-  apiKey: DEFAULT_FB_WEB_CFG.apiKey,
+  apiKey: '',
   authDomain: DEFAULT_FB_WEB_CFG.authDomain,
   projectId: DEFAULT_FB_WEB_CFG.projectId,
   appId: DEFAULT_FB_WEB_CFG.appId,
@@ -878,7 +878,6 @@ try {
   if (savedFb) {
     const parsedFb = JSON.parse(savedFb);
     fbConfig = { ...fbConfig, ...parsedFb };
-    if (!fbConfig.apiKey) fbConfig.apiKey = DEFAULT_FB_WEB_CFG.apiKey;
     if (!fbConfig.authDomain) fbConfig.authDomain = DEFAULT_FB_WEB_CFG.authDomain;
     if (!fbConfig.projectId) fbConfig.projectId = DEFAULT_FB_WEB_CFG.projectId;
     if (!fbConfig.appId) fbConfig.appId = DEFAULT_FB_WEB_CFG.appId;
@@ -925,14 +924,47 @@ function fbRulesSnippet() {
     }
   }, null, 2);
 }
+function getConfiguredFbApiKey() {
+  return (document.getElementById('fbApiKey')?.value || fbConfig.apiKey || '').trim();
+}
+function openFbApiKeyPrompt(continueGoogle = true) {
+  openModal(`
+    <h2>🔑 Enter Firebase Web API Key</h2>
+    <p class="small">To avoid storing keys in GitHub, enter your Firebase Web API Key once on this device. It is saved <b>only in this browser's localStorage</b>.</p>
+    <p class="small" style="margin-top:6px">Find it in Firebase Console → <b>Project Settings → General → Web API Key</b>.</p>
+    <div class="field" style="margin-top:10px">
+      <label for="fbKeyPromptInput">Firebase Web API Key</label>
+      <input id="fbKeyPromptInput" type="password" placeholder="Paste your Web API Key" autocomplete="off" value="${esc(fbConfig.apiKey || '')}">
+    </div>
+    <div class="row" style="margin-top:14px;justify-content:flex-end;gap:8px">
+      <button type="button" onclick="closeEditModal()">Cancel</button>
+      <button type="button" class="primary" onclick="saveFbApiKeyFromPrompt(${continueGoogle ? 'true' : 'false'})">${continueGoogle ? 'Save & Sign In' : 'Save Key'}</button>
+    </div>
+  `);
+  setTimeout(() => document.getElementById('fbKeyPromptInput')?.focus(), 60);
+}
+function saveFbApiKeyFromPrompt(continueGoogle = true) {
+  const val = (document.getElementById('fbKeyPromptInput')?.value || '').trim();
+  if (!val) return showToast('Paste your Firebase Web API Key first.', true);
+  fbConfig.apiKey = val;
+  saveFbConfig();
+  const ak = document.getElementById('fbApiKey');
+  if (ak) ak.value = val;
+  closeEditModal();
+  syncFirebaseSettingsUI();
+  showToast('✓ Web API Key saved locally on this device');
+  if (continueGoogle) signInWithGoogleAuth();
+}
 async function ensureFirebaseAuthSdk() {
   if (fbAuthSdk && fbAuthInstance) return { sdk: fbAuthSdk, auth: fbAuthInstance };
+  const apiKey = getConfiguredFbApiKey();
+  if (!apiKey) throw new Error('Missing Firebase Web API Key');
   const [appMod, authMod] = await Promise.all([
     import('https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js'),
     import('https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js')
   ]);
   const appCfg = {
-    apiKey: fbConfig.apiKey || DEFAULT_FB_WEB_CFG.apiKey,
+    apiKey,
     authDomain: fbConfig.authDomain || DEFAULT_FB_WEB_CFG.authDomain,
     databaseURL: fbConfig.url || DEFAULT_FB_WEB_CFG.databaseURL,
     projectId: fbConfig.projectId || DEFAULT_FB_WEB_CFG.projectId,
@@ -971,11 +1003,18 @@ async function ensureFirebaseAuthSdk() {
 }
 function initGoogleAuthListenerIfNeeded() {
   if (window.__NEET_TEST_MODE) return;
-  if (fbConfig.authMethod === 'google') {
+  if (fbConfig.authMethod === 'google' && fbConfig.apiKey) {
     ensureFirebaseAuthSdk().catch(() => {});
   }
 }
 async function signInWithGoogleAuth() {
+  const apiKey = getConfiguredFbApiKey();
+  if (!apiKey) {
+    openFbApiKeyPrompt(true);
+    return;
+  }
+  fbConfig.apiKey = apiKey;
+  saveFbConfig();
   fbGoogleSigningIn = true;
   try {
     setCloudStatusUI('connecting', 'Opening Google Sign-In...');
@@ -1078,7 +1117,7 @@ function syncFirebaseSettingsUI() {
   if (en) en.checked = !!fbConfig.enabled;
   if (ur) ur.value = fbConfig.url || '';
   if (nd) nd.value = fbConfig.node || 'neet_os_state';
-  if (ak && !ak.value) ak.value = fbConfig.apiKey || DEFAULT_FB_WEB_CFG.apiKey;
+  if (ak && !ak.value) ak.value = fbConfig.apiKey || '';
   if (em && !em.value) em.value = fbConfig.authEmail || '';
   if (tk) tk.value = fbConfig.authToken || '';
   const signedIn = Boolean(fbConfig.idToken || fbConfig.authToken);
@@ -1145,7 +1184,7 @@ async function refreshFirebaseIdTokenIfNeeded() {
 }
 
 async function signInFirebaseAuth() {
-  const apiKey = (document.getElementById('fbApiKey')?.value || fbConfig.apiKey || DEFAULT_FB_WEB_CFG.apiKey).trim();
+  const apiKey = getConfiguredFbApiKey();
   const email = (document.getElementById('fbAuthEmail')?.value || '').trim();
   const passEl = document.getElementById('fbAuthPassword');
   const password = passEl ? passEl.value : '';
