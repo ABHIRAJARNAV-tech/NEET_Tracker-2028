@@ -1021,34 +1021,6 @@ function renderOneSlotTab() {
         </td>
       </tr>`;
     }).join('')}</tbody></table></div>` : '<div class="empty">No 1-Slot revisions match this filter.</div>';
-
-  const qView = document.getElementById('subjectQueuesView');
-  if (qView) {
-    qView.innerHTML = SUBS.map(s => {
-      const list = db.twoSlotQueues[s] || [];
-      return `<div class="panel" style="background:var(--surface2)">
-        <div class="between" style="margin-bottom:8px">
-          <b>${s} 1-Slot Queue (${list.length} chapters)</b>
-          <span class="small">Type to rename · ↑/↓ to reorder</span>
-        </div>
-        <div style="max-height:240px;overflow-y:auto;overflow-x:hidden;padding-right:2px">
-          ${list.map((ch, idx) => `
-            <div class="queue-row">
-              <span class="small" style="width:22px;flex-shrink:0;font-weight:800">#${idx + 1}</span>
-              <input value="${esc(ch)}" onchange="inlineRenameQueueChapter('${s}',${idx},this.value)">
-              <button class="sm" onclick="inlineMoveQueueChapter('${s}',${idx},-1)" title="Move Up">↑</button>
-              <button class="sm" onclick="inlineMoveQueueChapter('${s}',${idx},1)" title="Move Down">↓</button>
-              <button class="sm danger" onclick="inlineDeleteQueueChapter('${s}',${idx})" title="Remove">✕</button>
-            </div>
-          `).join('')}
-        </div>
-        <div class="queue-add-row">
-          <input id="inlineAddQ-${s}" placeholder="Add new chapter to ${s}...">
-          <button class="sm primary" onclick="inlineAddQueueChapter('${s}')">＋ Add</button>
-        </div>
-      </div>`;
-    }).join('');
-  }
 }
 
 function renderCurrentChapterTab() {
