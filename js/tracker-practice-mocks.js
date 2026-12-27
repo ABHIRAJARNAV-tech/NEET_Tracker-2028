@@ -250,7 +250,7 @@ function confirmDeletePractice(id) {
 function openEditPracticeModal(id) {
   const p = (db.practice || []).find(x => x.id === id);
   if (!p) return;
-  const sources = ['DPP', 'KNQ', 'KPP', 'Class Question', 'NCERT', 'PYQ', 'Module', 'Test'];
+  const sources = ['DPP', 'KPP/KNQ', 'KNQ', 'KPP', 'Class Question', 'NCERT', 'PYQ', 'Module', 'Test'];
   const srcList = sources.includes(p.source) ? sources : [p.source, ...sources];
   openModal(`
     <h2>✎ Edit Practice Log</h2>

@@ -998,19 +998,17 @@ function renderOneSlotTab() {
     const subQueue = db.twoSlotQueues[t.subject] || [];
     const options = subQueue.includes(t.chapter) ? subQueue : [t.chapter, ...subQueue];
     return `<article class="hist-card">
-      <div class="hist-card-top">
-        <div class="row" style="gap:8px;align-items:flex-start;flex:1;min-width:0;flex-wrap:nowrap">
-          <input class="check" style="margin-top:2px" type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTwoSlotCheck('${t.checkKey}', this.checked)">
-          <div class="hist-card-main">
-            <div class="hist-card-title">${esc(t.chapter)}</div>
-            <div class="hist-card-sub">${esc(t.subject)} · ${t.date} · Cycle ${t.cycle} (#${t.orderIndex}/${t.totalInQueue})</div>
-          </div>
-        </div>
-        <div class="hist-card-right">
-          <span class="tag ${t.done ? '' : t.date < ds ? 'late' : t.date === ds ? 'due' : 'blue'}">${t.done ? 'Completed' : t.date < ds ? 'Overdue' : t.date === ds ? 'Due Today' : 'Scheduled'}</span>
-          <span class="tag ${t.isPracticeOnly ? 'purple' : 'blue'}">${esc(t.taskMode)}</span>
-        </div>
+      <div class="between" style="gap:6px;flex-wrap:wrap">
+        <span class="tag ${t.done ? '' : t.date < ds ? 'late' : t.date === ds ? 'due' : 'blue'}">${t.done ? 'Completed' : t.date < ds ? 'Overdue' : t.date === ds ? 'Due Today' : 'Scheduled'}</span>
+        <span class="tag ${t.isPracticeOnly ? 'purple' : 'blue'}">${esc(t.taskMode)}</span>
       </div>
+      <label class="row" style="gap:9px;align-items:flex-start;flex-wrap:nowrap;cursor:pointer;margin-top:2px">
+        <input class="check" style="margin-top:2px" type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTwoSlotCheck('${t.checkKey}', this.checked)">
+        <span style="flex:1;min-width:0">
+          <span class="hist-card-title" style="display:block;width:100%">${esc(t.chapter)}</span>
+          <span class="hist-card-sub" style="display:block">${esc(t.subject)} · ${t.date} · Cycle ${t.cycle} (#${t.orderIndex}/${t.totalInQueue})</span>
+        </span>
+      </label>
       <div class="hist-card-actions" style="flex-wrap:nowrap">
         <select style="height:32px;font-size:12px;min-width:0;flex:1" aria-label="Switch 1-slot chapter" onchange="quickSelectSlotChapter('${t.date}','${t.subject}',this.value)">
           ${options.map(ch => `<option value="${esc(ch)}" ${ch === t.chapter ? 'selected' : ''}>Switch: ${esc(ch)}</option>`).join('')}
@@ -1127,7 +1125,7 @@ function onClassChapterSelect(val) {
 }
 
 function toggleClassPracticeFields(type) {
-  const k = { DPP: 'Dpp', 'Class Question': 'ClassQ', ClassQ: 'ClassQ' }[type];
+  const k = { DPP: 'Dpp', 'Class Question': 'ClassQ', ClassQ: 'ClassQ', 'KPP/KNQ': 'KppKnq', KppKnq: 'KppKnq' }[type];
   if (!k) return;
   const on = document.getElementById('c' + k + 'On')?.checked;
   ['Attempt', 'Correct'].forEach(s => {
@@ -1183,7 +1181,8 @@ function addClassEntry(skipDupCheck = false) {
 
   const practiceTypes = [
     { type: 'DPP', key: 'Dpp' },
-    { type: 'Class Question', key: 'ClassQ' }
+    { type: 'Class Question', key: 'ClassQ' },
+    { type: 'KPP/KNQ', key: 'KppKnq' }
   ];
   const selected = practiceTypes.filter(p => document.getElementById('c' + p.key + 'On')?.checked).map(p => ({
     ...p,
@@ -1243,7 +1242,7 @@ function addClassEntry(skipDupCheck = false) {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
-  ['Dpp', 'ClassQ'].forEach(k => {
+  ['Dpp', 'ClassQ', 'KppKnq'].forEach(k => {
     const cb = document.getElementById('c' + k + 'On');
     const a = document.getElementById('c' + k + 'Attempt');
     const c = document.getElementById('c' + k + 'Correct');

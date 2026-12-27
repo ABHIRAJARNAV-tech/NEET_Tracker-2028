@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="./css/styles.css?v=21">
+<link rel="stylesheet" href="./css/styles.css?v=22">
 </head>
 <body>
 <div class="toast-stack" id="toastStack"></div>
@@ -739,6 +739,11 @@
             <div class="field"><label>Questions</label><input id="cClassQAttempt" type="number" inputmode="numeric" min="0" value="0" disabled></div>
             <div class="field"><label>Correct</label><input id="cClassQCorrect" type="number" inputmode="numeric" min="0" value="0" disabled></div>
           </div>
+          <div class="class-practice-row">
+            <label><input type="checkbox" id="cKppKnqOn" onchange="toggleClassPracticeFields('KPP/KNQ')"><b>KPP/KNQ</b></label>
+            <div class="field"><label>Questions</label><input id="cKppKnqAttempt" type="number" inputmode="numeric" min="0" value="0" disabled></div>
+            <div class="field"><label>Correct</label><input id="cKppKnqCorrect" type="number" inputmode="numeric" min="0" value="0" disabled></div>
+          </div>
         </div>
       </div>
       <div class="row" style="margin-top:10px;justify-content:flex-end">
@@ -927,7 +932,7 @@
       <div class="row">
         <div class="field"><label>Subject</label><select id="pSub"><option>Botany</option><option>Zoology</option><option>Chemistry</option><option>Physics</option></select></div>
         <div class="field"><label>Chapter</label><input id="pChap" placeholder="Chapter name"></div>
-        <div class="field"><label>Source</label><select id="pSource"><option>DPP</option><option>KNQ</option><option>KPP</option><option>Class Question</option><option>NCERT</option><option>PYQ</option><option>Module</option><option>Test</option></select></div>
+        <div class="field"><label>Source</label><select id="pSource"><option>DPP</option><option>KPP/KNQ</option><option>KNQ</option><option>KPP</option><option>Class Question</option><option>NCERT</option><option>PYQ</option><option>Module</option><option>Test</option></select></div>
         <div class="field"><label>Date</label><input id="pDate" type="date"></div>
         <div class="field"><label>Attempted</label><input id="pAttempt" type="number" inputmode="numeric" min="0" value="0"></div>
         <div class="field"><label>Correct</label><input id="pCorrect" type="number" inputmode="numeric" min="0" value="0"></div>
@@ -1441,12 +1446,12 @@
 <!-- PRINTABLE MISTAKE VAULT AREA -->
 <div id="printArea" style="display:none"></div>
 
-<script src="./js/data-core.js?v=21"></script>
-<script src="./js/schedule-classes.js?v=21"></script>
-<script src="./js/tracker-practice-mocks.js?v=21"></script>
-<script src="./js/xlsx-codec.js?v=21"></script>
-<script src="./js/calendar-charts-tools.js?v=21"></script>
-<script src="./js/winter-checklist.js?v=21"></script>
-<script src="./js/ai-firebase-boot.js?v=21"></script>
+<script src="./js/data-core.js?v=22"></script>
+<script src="./js/schedule-classes.js?v=22"></script>
+<script src="./js/tracker-practice-mocks.js?v=22"></script>
+<script src="./js/xlsx-codec.js?v=22"></script>
+<script src="./js/calendar-charts-tools.js?v=22"></script>
+<script src="./js/winter-checklist.js?v=22"></script>
+<script src="./js/ai-firebase-boot.js?v=22"></script>
 </body>
 </html>
