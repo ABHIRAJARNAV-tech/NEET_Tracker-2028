@@ -924,17 +924,33 @@ function fbRulesSnippet() {
     }
   }, null, 2);
 }
+let fbAuthInitKey = '';
 function getConfiguredFbApiKey() {
   return (document.getElementById('fbApiKey')?.value || fbConfig.apiKey || '').trim();
 }
-function openFbApiKeyPrompt(continueGoogle = true) {
+function clearSavedFbApiKey() {
+  fbConfig.apiKey = '';
+  fbAuthSdk = null;
+  fbAuthInstance = null;
+  fbAuthListenerBound = false;
+  fbAuthInitKey = '';
+  const ak = document.getElementById('fbApiKey');
+  if (ak) ak.value = '';
+  saveFbConfig();
+}
+function isExpiredOrInvalidApiKeyError(err) {
+  const txt = `${err?.code || ''} ${err?.message || ''}`.toLowerCase();
+  return txt.includes('api-key-expired') || txt.includes('api_key_expired') || txt.includes('invalid-api-key') || txt.includes('api_key_invalid');
+}
+function openFbApiKeyPrompt(continueGoogle = true, note = '') {
   openModal(`
     <h2>🔑 Enter Firebase Web API Key</h2>
-    <p class="small">To avoid storing keys in GitHub, enter your Firebase Web API Key once on this device. It is saved <b>only in this browser's localStorage</b>.</p>
-    <p class="small" style="margin-top:6px">Find it in Firebase Console → <b>Project Settings → General → Web API Key</b>.</p>
+    ${note ? `<div class="notice" style="margin:6px 0 8px">${esc(note)}</div>` : ''}
+    <p class="small">Paste your active <b>NEET Tracker Web (Restricted)</b> key once on this device. It is saved <b>only in this browser's localStorage</b>.</p>
+    <p class="small" style="margin-top:6px">Find it in Google Cloud Console → <b>APIs &amp; Services → Credentials → Show key</b>.</p>
     <div class="field" style="margin-top:10px">
       <label for="fbKeyPromptInput">Firebase Web API Key</label>
-      <input id="fbKeyPromptInput" type="password" placeholder="Paste your Web API Key" autocomplete="off" value="${esc(fbConfig.apiKey || '')}">
+      <input id="fbKeyPromptInput" type="password" placeholder="Paste your new Web API Key" autocomplete="off" value="${esc(fbConfig.apiKey || '')}">
     </div>
     <div class="row" style="margin-top:14px;justify-content:flex-end;gap:8px">
       <button type="button" onclick="closeEditModal()">Cancel</button>
@@ -946,6 +962,11 @@ function openFbApiKeyPrompt(continueGoogle = true) {
 function saveFbApiKeyFromPrompt(continueGoogle = true) {
   const val = (document.getElementById('fbKeyPromptInput')?.value || '').trim();
   if (!val) return showToast('Paste your Firebase Web API Key first.', true);
+  if (val !== fbAuthInitKey) {
+    fbAuthSdk = null;
+    fbAuthInstance = null;
+    fbAuthListenerBound = false;
+  }
   fbConfig.apiKey = val;
   saveFbConfig();
   const ak = document.getElementById('fbApiKey');
@@ -956,9 +977,11 @@ function saveFbApiKeyFromPrompt(continueGoogle = true) {
   if (continueGoogle) signInWithGoogleAuth();
 }
 async function ensureFirebaseAuthSdk() {
-  if (fbAuthSdk && fbAuthInstance) return { sdk: fbAuthSdk, auth: fbAuthInstance };
   const apiKey = getConfiguredFbApiKey();
   if (!apiKey) throw new Error('Missing Firebase Web API Key');
+  if (fbAuthSdk && fbAuthInstance && fbAuthInitKey === apiKey) {
+    return { sdk: fbAuthSdk, auth: fbAuthInstance };
+  }
   const [appMod, authMod] = await Promise.all([
     import('https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js'),
     import('https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js')
@@ -973,11 +996,17 @@ async function ensureFirebaseAuthSdk() {
     appId: fbConfig.appId || DEFAULT_FB_WEB_CFG.appId
   };
   const existing = appMod.getApps();
-  const app = existing.length ? existing[0] : appMod.initializeApp(appCfg);
+  if (existing.length && existing[0]?.options?.apiKey !== apiKey) {
+    try { await appMod.deleteApp(existing[0]); } catch (e) {}
+    fbAuthListenerBound = false;
+  }
+  const afterApps = appMod.getApps();
+  const app = afterApps.length ? afterApps[0] : appMod.initializeApp(appCfg);
   const auth = authMod.getAuth(app);
   try { await authMod.setPersistence(auth, authMod.browserLocalPersistence); } catch (e) {}
   fbAuthSdk = authMod;
   fbAuthInstance = auth;
+  fbAuthInitKey = apiKey;
   if (!fbAuthListenerBound) {
     fbAuthListenerBound = true;
     authMod.onIdTokenChanged(auth, async (user) => {
@@ -1037,6 +1066,12 @@ async function signInWithGoogleAuth() {
     await startFirebaseSync();
     showToast(`🔒 Signed in with Google as ${fbConfig.authEmail}`);
   } catch (err) {
+    if (isExpiredOrInvalidApiKeyError(err)) {
+      clearSavedFbApiKey();
+      setCloudStatusUI('auth', 'Saved API key expired — paste new key');
+      openFbApiKeyPrompt(true, 'Your saved API key expired or was deleted. Paste the new "NEET Tracker Web (Restricted)" key below.');
+      return;
+    }
     const code = err?.code || '';
     const msg = code === 'auth/popup-blocked'
       ? 'Popup blocked — allow popups for this site and tap again.'
@@ -1392,12 +1427,18 @@ async function manualCloudPull() {
 }
 
 function saveFirebaseConfigFromUI() {
+  const nextApiKey = (document.getElementById('fbApiKey')?.value || fbConfig.apiKey || '').trim();
+  if (nextApiKey !== fbAuthInitKey) {
+    fbAuthSdk = null;
+    fbAuthInstance = null;
+    fbAuthListenerBound = false;
+  }
   fbConfig = {
     ...fbConfig,
     enabled: Boolean(document.getElementById('fbSyncEnabled')?.checked),
     url: (document.getElementById('fbDbUrl')?.value || '').trim().replace(/\/+$/, ''),
     node: (document.getElementById('fbSyncNode')?.value || 'neet_os_state').trim(),
-    apiKey: (document.getElementById('fbApiKey')?.value || fbConfig.apiKey || '').trim(),
+    apiKey: nextApiKey,
     authEmail: (document.getElementById('fbAuthEmail')?.value || fbConfig.authEmail || '').trim(),
     authToken: (document.getElementById('fbAuthToken')?.value || '').trim()
   };
