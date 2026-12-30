@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="./css/styles.css?v=24">
+<link rel="stylesheet" href="./css/styles.css?v=25">
 </head>
 <body>
 <div class="toast-stack" id="toastStack"></div>
@@ -1153,9 +1153,19 @@
       <div class="panel">
         <h2>Daily Study Hours &amp; 28-Day Streak Heatmap</h2>
         <div class="row">
-          <div class="field"><label>Date</label><input id="manualStudyDate" type="date" onchange="syncManualStudyCurrentBadge()"></div>
-          <div class="field"><label>Hours Studied</label><input id="manualStudyHours" type="text" inputmode="decimal" pattern="[0-9]*[.,]?[0-9]*" enterkeyhint="done" placeholder="e.g. 6.5" style="font-size:16px"></div>
+          <div class="field" style="flex:1 1 100%"><label for="manualStudyDate">Date</label><input id="manualStudyDate" type="date" onchange="syncManualStudyCurrentBadge()"></div>
         </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">
+          <div class="field" style="min-width:0">
+            <label for="manualStudyHours">Hours</label>
+            <input id="manualStudyHours" type="text" inputmode="decimal" pattern="[0-9]*[.,]?[0-9]*" enterkeyhint="done" placeholder="e.g. 1.5" style="font-size:16px" oninput="onManualStudyHoursInput()" onkeydown="if(event.key==='Enter'){event.preventDefault();saveManualStudy()}">
+          </div>
+          <div class="field" style="min-width:0">
+            <label for="manualStudyMinutes">Minutes <span style="opacity:.78;font-weight:600">(auto → h)</span></label>
+            <input id="manualStudyMinutes" type="text" inputmode="decimal" pattern="[0-9]*[.,]?[0-9]*" enterkeyhint="done" placeholder="e.g. 30 → 0.5h" style="font-size:16px" oninput="onManualStudyMinutesInput()" onkeydown="if(event.key==='Enter'){event.preventDefault();saveManualStudy()}">
+          </div>
+        </div>
+        <div id="manualStudyConvHint" class="small" style="margin-top:5px;color:var(--muted)">Type minutes (e.g. 30) to auto-convert into hours (0.5h).</div>
         <div class="row" style="margin-top:8px">
           <button type="button" class="primary sm" onclick="saveManualStudy()">＋ Add Hours</button>
           <button type="button" class="sm" onclick="setExactStudyHours()">✎ Set Exact Hours</button>
@@ -1446,12 +1456,12 @@
 <!-- PRINTABLE MISTAKE VAULT AREA -->
 <div id="printArea" style="display:none"></div>
 
-<script src="./js/data-core.js?v=24"></script>
-<script src="./js/schedule-classes.js?v=24"></script>
-<script src="./js/tracker-practice-mocks.js?v=24"></script>
-<script src="./js/xlsx-codec.js?v=24"></script>
-<script src="./js/calendar-charts-tools.js?v=24"></script>
-<script src="./js/winter-checklist.js?v=24"></script>
-<script src="./js/ai-firebase-boot.js?v=24"></script>
+<script src="./js/data-core.js?v=25"></script>
+<script src="./js/schedule-classes.js?v=25"></script>
+<script src="./js/tracker-practice-mocks.js?v=25"></script>
+<script src="./js/xlsx-codec.js?v=25"></script>
+<script src="./js/calendar-charts-tools.js?v=25"></script>
+<script src="./js/winter-checklist.js?v=25"></script>
+<script src="./js/ai-firebase-boot.js?v=25"></script>
 </body>
 </html>

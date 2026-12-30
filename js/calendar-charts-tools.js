@@ -701,30 +701,115 @@ function parseStudyHoursInput(raw) {
   const num = Number(cleaned);
   return isFinite(num) ? num : NaN;
 }
+let manualStudyBaseHours = null;
+let emStudyBaseHours = null;
+
+function formatHoursClean(num) {
+  if (!isFinite(num)) return '0';
+  return String(+(Number(num).toFixed(2)));
+}
+function formatStudyHintText(baseHrs, mins, totalHrs) {
+  const hrsText = formatHoursClean(totalHrs);
+  if (mins > 0) {
+    const minsText = formatHoursClean(mins);
+    if (baseHrs > 0) return `✓ ${formatHoursClean(baseHrs)}h + ${minsText} min = ${hrsText}h`;
+    const wholeH = Math.floor(mins / 60);
+    const remM = +(mins - wholeH * 60).toFixed(2);
+    const breakdown = wholeH > 0 && remM > 0 ? ` (${wholeH}h ${formatHoursClean(remM)}m)` : '';
+    return `✓ ${minsText} min → ${hrsText}h${breakdown}`;
+  }
+  if (isFinite(totalHrs) && totalHrs > 0) return `= ${hrsText}h`;
+  return 'Type minutes (e.g. 30) to auto-convert into hours (0.5h).';
+}
+function setStudyConvHint(elId, text, active) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  el.textContent = text;
+  el.style.color = active ? 'var(--primary)' : 'var(--muted)';
+  el.style.fontWeight = active ? '700' : '400';
+}
+function onManualStudyHoursInput() {
+  const hEl = document.getElementById('manualStudyHours');
+  const mEl = document.getElementById('manualStudyMinutes');
+  const raw = hEl ? String(hEl.value ?? '').trim() : '';
+  const h = parseStudyHoursInput(raw);
+  manualStudyBaseHours = raw === '' ? null : (isFinite(h) && h >= 0 ? h : 0);
+  if (mEl && mEl.value !== '') mEl.value = '';
+  const active = isFinite(h) && h > 0;
+  setStudyConvHint('manualStudyConvHint', formatStudyHintText(manualStudyBaseHours || 0, 0, active ? h : 0), active);
+}
+function onManualStudyMinutesInput() {
+  const hEl = document.getElementById('manualStudyHours');
+  const mEl = document.getElementById('manualStudyMinutes');
+  if (!hEl || !mEl) return;
+  const rawM = String(mEl.value ?? '').trim();
+  if (rawM === '') {
+    hEl.value = manualStudyBaseHours !== null ? formatHoursClean(manualStudyBaseHours) : '';
+    const active = manualStudyBaseHours !== null && manualStudyBaseHours > 0;
+    setStudyConvHint('manualStudyConvHint', formatStudyHintText(manualStudyBaseHours || 0, 0, active ? manualStudyBaseHours : 0), active);
+    return;
+  }
+  const mins = parseStudyHoursInput(rawM);
+  if (!isFinite(mins) || mins < 0) {
+    setStudyConvHint('manualStudyConvHint', 'Enter valid minutes (e.g. 30 → 0.5h).', false);
+    return;
+  }
+  if (manualStudyBaseHours === null) {
+    const rawH = String(hEl.value ?? '').trim();
+    const parsedH = parseStudyHoursInput(rawH);
+    manualStudyBaseHours = rawH !== '' && isFinite(parsedH) && parsedH >= 0 ? parsedH : 0;
+  }
+  const base = isFinite(manualStudyBaseHours) && manualStudyBaseHours > 0 ? manualStudyBaseHours : 0;
+  const total = +((base + mins / 60).toFixed(2));
+  hEl.value = formatHoursClean(total);
+  setStudyConvHint('manualStudyConvHint', formatStudyHintText(base, mins, total), mins > 0 || total > 0);
+}
+function resetManualStudyInputs() {
+  const hEl = document.getElementById('manualStudyHours');
+  const mEl = document.getElementById('manualStudyMinutes');
+  if (hEl) hEl.value = '';
+  if (mEl) mEl.value = '';
+  manualStudyBaseHours = null;
+  setStudyConvHint('manualStudyConvHint', 'Type minutes (e.g. 30) to auto-convert into hours (0.5h).', false);
+}
+function resolveManualStudyHours() {
+  const hRaw = document.getElementById('manualStudyHours')?.value ?? '';
+  const mRaw = String(document.getElementById('manualStudyMinutes')?.value ?? '').trim();
+  const h = parseStudyHoursInput(hRaw);
+  const mins = mRaw === '' ? 0 : parseStudyHoursInput(mRaw);
+  if (mRaw !== '' && (!isFinite(mins) || mins < 0)) return { error: 'Enter valid minutes (0 or more).' };
+  return { hours: h, mins: isFinite(mins) && mins > 0 ? mins : 0 };
+}
 function saveManualStudy() {
   const d = document.getElementById('manualStudyDate').value || today();
-  const h = parseStudyHoursInput(document.getElementById('manualStudyHours').value);
-  if (!isFinite(h) || h <= 0) return showToast('Enter valid study hours.', true);
+  const res = resolveManualStudyHours();
+  if (res.error) return showToast(res.error, true);
+  const h = res.hours;
+  if (!isFinite(h) || h <= 0) return showToast('Enter valid study hours or minutes.', true);
   addStudyHours(d, h);
-  document.getElementById('manualStudyHours').value = '';
+  resetManualStudyInputs();
   renderStudyHours(true);
   renderStreakHeatmap();
-  showToast(`✓ Added ${h}h study session for ${d}`);
+  const hText = formatHoursClean(h);
+  const mNote = res.mins > 0 ? ` (${formatHoursClean(res.mins)} min)` : '';
+  showToast(`✓ Added ${hText}h${mNote} study session for ${d}`);
 }
 function setExactStudyHours() {
   const d = document.getElementById('manualStudyDate').value || today();
-  const h = parseStudyHoursInput(document.getElementById('manualStudyHours').value);
+  const res = resolveManualStudyHours();
+  if (res.error) return showToast(res.error, true);
+  const h = res.hours;
   if (!isFinite(h) || h < 0 || h > 24) return showToast('Enter exact hours between 0 and 24.', true);
   setStudyHoursForDate(d, h);
-  document.getElementById('manualStudyHours').value = '';
+  resetManualStudyInputs();
   renderStudyHours(true);
   renderStreakHeatmap();
-  showToast(h > 0 ? `✓ Set ${d} study hours to ${h}h` : `✓ Cleared study hours for ${d}`);
+  showToast(h > 0 ? `✓ Set ${d} study hours to ${formatHoursClean(h)}h` : `✓ Cleared study hours for ${d}`);
 }
 function clearStudyDay() {
   const d = document.getElementById('manualStudyDate').value || today();
   setStudyHoursForDate(d, 0);
-  document.getElementById('manualStudyHours').value = '';
+  resetManualStudyInputs();
   renderStudyHours(true);
   renderStreakHeatmap();
   showToast(`↺ Cleared study hours for ${d}`);
@@ -767,24 +852,76 @@ function commitRecentStudyHour(dateStr, rawVal, forceRender = true) {
   if (forceRender) renderRecentStudyLogsList(true);
   showToast(num > 0 ? `✓ Updated ${dateStr} to ${num}h` : `↺ Cleared ${dateStr}`);
 }
+function onEmStudyHoursInput() {
+  const hEl = document.getElementById('emStudyHours');
+  const mEl = document.getElementById('emStudyMinutes');
+  const raw = hEl ? String(hEl.value ?? '').trim() : '';
+  const h = parseStudyHoursInput(raw);
+  emStudyBaseHours = raw === '' ? null : (isFinite(h) && h >= 0 ? h : 0);
+  if (mEl && mEl.value !== '') mEl.value = '';
+  const active = isFinite(h) && h > 0;
+  setStudyConvHint('emStudyConvHint', formatStudyHintText(emStudyBaseHours || 0, 0, active ? h : 0), active);
+}
+function onEmStudyMinutesInput() {
+  const hEl = document.getElementById('emStudyHours');
+  const mEl = document.getElementById('emStudyMinutes');
+  if (!hEl || !mEl) return;
+  const rawM = String(mEl.value ?? '').trim();
+  if (rawM === '') {
+    hEl.value = emStudyBaseHours !== null ? formatHoursClean(emStudyBaseHours) : '';
+    const active = emStudyBaseHours !== null && emStudyBaseHours > 0;
+    setStudyConvHint('emStudyConvHint', formatStudyHintText(emStudyBaseHours || 0, 0, active ? emStudyBaseHours : 0), active);
+    return;
+  }
+  const mins = parseStudyHoursInput(rawM);
+  if (!isFinite(mins) || mins < 0) {
+    setStudyConvHint('emStudyConvHint', 'Enter valid minutes (e.g. 30 → 0.5h).', false);
+    return;
+  }
+  if (emStudyBaseHours === null) {
+    const rawH = String(hEl.value ?? '').trim();
+    const parsedH = parseStudyHoursInput(rawH);
+    emStudyBaseHours = rawH !== '' && isFinite(parsedH) && parsedH >= 0 ? parsedH : 0;
+  }
+  const base = isFinite(emStudyBaseHours) && emStudyBaseHours > 0 ? emStudyBaseHours : 0;
+  const total = +((base + mins / 60).toFixed(2));
+  hEl.value = formatHoursClean(total);
+  setStudyConvHint('emStudyConvHint', formatStudyHintText(base, mins, total), mins > 0 || total > 0);
+}
 function stepStudyModalHours(delta) {
   const inp = document.getElementById('emStudyHours');
+  const mEl = document.getElementById('emStudyMinutes');
   if (!inp) return;
   const cur = parseStudyHoursInput(inp.value);
   const next = Math.max(0, Math.min(24, +(((isFinite(cur) ? cur : 0) + delta).toFixed(2))));
-  inp.value = String(next);
+  inp.value = formatHoursClean(next);
+  if (mEl) mEl.value = '';
+  emStudyBaseHours = next;
+  setStudyConvHint('emStudyConvHint', formatStudyHintText(next, 0, next), next > 0);
 }
 function openEditStudyLogModal(dateStr) {
   const d = dateStr || today();
   const cur = Number(db?.studyLogs?.[d]) || 0;
+  emStudyBaseHours = cur;
   openModal(`
     <h2>✎ Edit Study Time (${esc(d)})</h2>
-    <div class="field">
-      <label for="emStudyHours">Hours Studied (0–24)</label>
-      <input id="emStudyHours" type="text" inputmode="decimal" pattern="[0-9]*[.,]?[0-9]*" enterkeyhint="done" value="${cur}"
-        style="width:100%;height:44px;font-size:18px;font-weight:800"
-        onkeydown="if(event.key==='Enter'){event.preventDefault();saveEditStudyLogModal('${esc(d)}')}">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <div class="field" style="min-width:0">
+        <label for="emStudyHours">Hours (0–24)</label>
+        <input id="emStudyHours" type="text" inputmode="decimal" pattern="[0-9]*[.,]?[0-9]*" enterkeyhint="done" value="${formatHoursClean(cur)}"
+          style="width:100%;height:44px;font-size:18px;font-weight:800"
+          oninput="onEmStudyHoursInput()"
+          onkeydown="if(event.key==='Enter'){event.preventDefault();saveEditStudyLogModal('${esc(d)}')}">
+      </div>
+      <div class="field" style="min-width:0">
+        <label for="emStudyMinutes">Minutes <span style="opacity:.78;font-weight:600">(auto → h)</span></label>
+        <input id="emStudyMinutes" type="text" inputmode="decimal" pattern="[0-9]*[.,]?[0-9]*" enterkeyhint="done" placeholder="e.g. 30"
+          style="width:100%;height:44px;font-size:18px;font-weight:800"
+          oninput="onEmStudyMinutesInput()"
+          onkeydown="if(event.key==='Enter'){event.preventDefault();saveEditStudyLogModal('${esc(d)}')}">
+      </div>
     </div>
+    <div id="emStudyConvHint" class="small" style="margin-top:6px;color:var(--muted)">Type minutes (e.g. 30) to auto-convert into hours (0.5h).</div>
     <div class="row" style="margin-top:10px;gap:6px">
       <button type="button" class="sm" onclick="stepStudyModalHours(-1)">−1h</button>
       <button type="button" class="sm" onclick="stepStudyModalHours(-0.5)">−0.5h</button>
@@ -805,14 +942,20 @@ function openEditStudyLogModal(dateStr) {
   }, 80);
 }
 function saveEditStudyLogModal(dateStr) {
+  const mRaw = String(document.getElementById('emStudyMinutes')?.value ?? '').trim();
+  if (mRaw !== '') {
+    const mins = parseStudyHoursInput(mRaw);
+    if (!isFinite(mins) || mins < 0) return showToast('Enter valid minutes (0 or more).', true);
+  }
   const raw = document.getElementById('emStudyHours')?.value;
   const num = parseStudyHoursInput(raw);
   if (!isFinite(num) || num < 0 || num > 24) return showToast('Enter hours between 0 and 24.', true);
   setStudyHoursForDate(dateStr, num);
+  emStudyBaseHours = null;
   closeEditModal();
   renderStudyHours(true);
   renderStreakHeatmap();
-  showToast(num > 0 ? `✓ Updated ${dateStr} to ${num}h` : `↺ Cleared ${dateStr}`);
+  showToast(num > 0 ? `✓ Updated ${dateStr} to ${formatHoursClean(num)}h` : `↺ Cleared ${dateStr}`);
 }
 function renderRecentStudyLogsList(force = false) {
   const listEl = document.getElementById('recentStudyLogsList');
