@@ -1,0 +1,21 @@
+{
+  "name": "neet-tracker-2028",
+  "version": "2.0.0",
+  "description": "Full-stack NEET Tracker 2028 PWA with Express API, Firebase Auth verification, RTDB sync, server-side analytics, and snapshot backups.",
+  "private": true,
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test tests/server.test.js",
+    "check": "node --check server.js && node --check lib/auth.js && node --check lib/rtdb.js && node --check lib/analytics.js && node --check js/fullstack-api.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "firebase-admin": "^13.4.0"
+  }
+}

@@ -1172,6 +1172,7 @@ function syncFirebaseSettingsUI() {
   if (gBtn) gBtn.style.display = signedIn ? 'none' : 'inline-flex';
   if (rb) rb.textContent = fbRulesSnippet();
   if (typeof renderAutoBackupUI === 'function') renderAutoBackupUI();
+  if (window.NeetFullstack && typeof window.NeetFullstack.renderCard === 'function') window.NeetFullstack.renderCard();
 }
 
 function fbEndpoint() {

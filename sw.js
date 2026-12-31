@@ -1,4 +1,4 @@
-const CACHE_NAME = 'neet-tracker-unified-v25';
+const CACHE_NAME = 'neet-tracker-unified-v26';
 const ASSETS = [
   './',
   './index.html',
@@ -11,7 +11,8 @@ const ASSETS = [
   './js/xlsx-codec.js?v=25',
   './js/calendar-charts-tools.js?v=25',
   './js/winter-checklist.js?v=25',
-  './js/ai-firebase-boot.js?v=25'
+  './js/ai-firebase-boot.js?v=25',
+  './js/fullstack-api.js?v=26'
 ];
 
 self.addEventListener('install', event => {
@@ -27,6 +28,7 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
   if (!event.request.url.startsWith(self.location.origin)) return;
+  if (new URL(event.request.url).pathname.startsWith('/api/')) return;
   event.respondWith(
     fetch(event.request, { cache: 'no-cache' })
       .then(res => {

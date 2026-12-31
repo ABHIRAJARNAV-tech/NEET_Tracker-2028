@@ -3,6 +3,11 @@
 .env.*
 !.env.example
 *.local
+service-account*.json
+firebase-applet-config.json
+
+# Dependencies
+node_modules/
 
 # Local Firebase data backups (keep private, never commit to public repo)
 rtdb-backup*.json

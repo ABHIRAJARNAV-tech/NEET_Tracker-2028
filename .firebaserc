@@ -1,0 +1,6 @@
+{
+  "projects": {
+    "default": "neet-tracker-2028",
+    "production": "neet-tracker-2028"
+  }
+}
